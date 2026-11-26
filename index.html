@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulsrad</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#F2F3F0; --surface:#FFFFFF; --surface-2:#E4E7E2; --ink:#14191D; --ink-2:#5A6268; --line:#D3D7D2;
+  --accent:#14191D; --accent-ink:#FFFFFF; --danger:#C81E22;
+  --z1:#6B747C; --z2:#1C7FC0; --z3:#3A8F1E; --z4:#B88A00; --z5:#C81E22;
+  --z-on-1:#FFFFFF; --z-on-2:#FFFFFF; --z-on-3:#FFFFFF; --z-on-4:#FFFFFF; --z-on-5:#FFFFFF;
+  --num:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --txt:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#000000; --surface:#12181C; --surface-2:#1C2429; --ink:#EEF2F3; --ink-2:#97A2A9; --line:#2A353D;
+    --accent:#26323A; --accent-ink:#FFFFFF; --danger:#F0393C;
+    --z1:#A7B0B8; --z2:#43B0F0; --z3:#6CCB45; --z4:#F5C531; --z5:#F0393C;
+    --z-on-1:#0F1418; --z-on-2:#0F1418; --z-on-3:#0F1418; --z-on-4:#0F1418; --z-on-5:#FFFFFF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#000000; --surface:#12181C; --surface-2:#1C2429; --ink:#EEF2F3; --ink-2:#97A2A9; --line:#2A353D;
+  --accent:#26323A; --accent-ink:#FFFFFF; --danger:#F0393C;
+  --z1:#A7B0B8; --z2:#43B0F0; --z3:#6CCB45; --z4:#F5C531; --z5:#F0393C;
+  --z-on-1:#0F1418; --z-on-2:#0F1418; --z-on-3:#0F1418; --z-on-4:#0F1418; --z-on-5:#FFFFFF;
+}
+*{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--txt);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--z2);outline-offset:2px}
+.app{margin:0 auto;padding:12px 4vw calc(24px + env(safe-area-inset-bottom,0px))}
+.actions{margin-top:16px}
+.actions .inner{display:flex;gap:10px}
+
+/* Status */
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font:600 clamp(15px,3.6vw,34px)/1 var(--txt);padding:.7em .9em;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--ink-2)}
+.chip.ok .dot{background:var(--z3)} .chip.warn .dot{background:var(--z4)} .chip.bad .dot{background:var(--danger)}
+.tabs{display:flex;gap:4px;margin:12px 0 6px;background:var(--surface-2);border-radius:12px;padding:4px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink-2);font:600 clamp(13px,3.2vw,30px) var(--txt);padding:.65em 0;border-radius:9px}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink)}
+
+/* Puls */
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:6px 0 10px;--cur:var(--ink)}
+.hr{font:700 clamp(120px,40vw,420px)/.82 var(--num);color:var(--cur);letter-spacing:-.02em;font-variant-numeric:tabular-nums;transition:color .4s}
+.hr-side{text-align:right;padding-bottom:8px}
+.hr.empty{color:var(--ink-2)}
+.hr-zone{font:700 clamp(38px,9vw,90px)/1 var(--num);color:var(--cur);transition:color .4s}
+.hr-sub{font:500 clamp(14px,3.4vw,32px)/1.35 var(--txt);color:var(--ink-2);margin-top:4px}
+
+.dauer{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:6px 0 4px}
+.dauer .v{font:600 clamp(60px,14vw,150px)/1 var(--num);font-variant-numeric:tabular-nums}
+.dauer .v small{font:500 clamp(20px,5vw,50px) var(--num);color:var(--ink-2);margin-left:4px}
+.label{font:500 clamp(14px,3.4vw,32px) var(--txt);color:var(--ink-2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.cell{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.cell:nth-child(odd){padding-right:12px;border-right:1px solid var(--line)}
+.cell:nth-child(even){padding-left:16px}
+.cell .v{font:600 clamp(46px,11vw,120px)/1 var(--num);font-variant-numeric:tabular-nums}
+.cell .v small{font:500 clamp(18px,4.3vw,44px) var(--num);color:var(--ink-2);margin-left:4px}
+.cell .label{margin-top:2px}
+
+/* Zonen */
+.zones{display:flex;flex-direction:column;gap:4px;margin-top:14px}
+.zone{--nw:clamp(46px,11vw,110px);position:relative;display:grid;grid-template-columns:var(--nw) 1fr auto;align-items:center;min-height:var(--nw);border-radius:9px;overflow:hidden;background:color-mix(in srgb,var(--zc) 14%,var(--surface));transition:background .3s}
+.zone .n{align-self:stretch;display:grid;place-items:center;background:var(--zc);color:var(--zon);font:700 clamp(24px,5.8vw,58px) var(--num)}
+.zone .fill{position:absolute;left:var(--nw);top:0;bottom:0;width:0;background:color-mix(in srgb,var(--zc) 26%,transparent);transition:width .6s}
+.zone .r,.zone .t{position:relative;z-index:1;font-variant-numeric:tabular-nums}
+.zone .r{padding-left:.55em;font:600 clamp(22px,5.4vw,54px) var(--num)}
+.zone .t{padding-right:.6em;font:500 clamp(20px,4.8vw,48px) var(--num);color:var(--ink-2)}
+.zone.on{background:var(--zc);color:var(--zon)}
+.zone.on .t{color:var(--zon)}
+.zone.on .fill{display:none}
+
+/* Leiste unten */
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.bar .inner{margin:0 auto;display:flex;gap:10px}
+.btn{flex:1;min-height:clamp(58px,13vw,130px);border-radius:14px;border:0;font:700 clamp(20px,4.8vw,48px) var(--txt)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.secondary{background:var(--surface-2);color:var(--ink)}
+.btn.stop{background:var(--danger);color:#FFFFFF}
+.btn.ghost{background:transparent;color:var(--danger);border:1px solid var(--line)}
+
+.tb-panel{border-radius:16px;padding:6vw 4vw;text-align:center;background:var(--surface);color:var(--ink);margin:6px 0 12px;transition:background .3s,color .3s}
+.tb-panel[data-phase="prep"]{background:#F2E33A;color:#000000}
+.tb-panel[data-phase="work"]{background:#8EE03A;color:#000000}
+.tb-panel[data-phase="rest"]{background:#E8433A;color:#FFFFFF}
+.tb-phase{font:700 clamp(32px,9vw,90px)/1 var(--num);text-transform:uppercase;letter-spacing:.02em}
+.tb-time{font:700 clamp(120px,38vw,400px)/.95 var(--num);font-variant-numeric:tabular-nums}
+.tb-next{font:600 clamp(16px,4.2vw,40px)/1.3 var(--txt);opacity:.85;margin-top:2vw}
+.tb-ride{margin:12px 0 0}
+.vo-hint{font:700 clamp(24px,6.5vw,64px)/1.1 var(--num);margin-top:1vw;min-height:1.1em}
+.vo-row{display:flex;justify-content:space-between;gap:12px;font:500 clamp(15px,3.6vw,34px) var(--txt);padding:9px 0;border-bottom:1px solid var(--line)}
+.vo-row b{font-weight:700}
+.vo-cfg{margin-top:18px;border-top:1px solid var(--line)}
+.vo-cfg summary{font:600 clamp(16px,3.8vw,36px) var(--txt);padding:12px 0;cursor:pointer}
+.field input:disabled{opacity:.45}
+.field input.txt-in{width:58%;font:600 clamp(18px,4.4vw,40px) var(--txt);text-align:left}
+.vo-progs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.vo-progs .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vo-cfg .actions .btn{font-size:clamp(15px,3.8vw,36px)}
+.btn:disabled{opacity:.45}
+.note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--z4);border-radius:10px;padding:12px 14px;margin:10px 0;font:500 15px/1.45 var(--txt)}
+.muted{color:var(--ink-2)}
+h2{font:700 30px/1.1 var(--num);margin:14px 0 6px}
+
+/* Einstellungen */
+.field{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.field label{font:600 17px var(--txt)}
+.field input{width:104px;font:600 30px var(--num);text-align:right;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+.save{width:100%;margin-top:16px}
+.explain{font:400 15px/1.5 var(--txt);color:var(--ink-2);margin:12px 0 0;max-width:62ch}
+
+/* Verlauf */
+.list{display:flex;flex-direction:column;margin-top:6px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 2px}
+.item .d{font:600 16px var(--txt)}
+.item .s{font:500 14px var(--txt);color:var(--ink-2)}
+.item .k{grid-row:1/3;grid-column:2;align-self:center;font:600 30px var(--num)}
+.item .k small{font:500 16px var(--num);color:var(--ink-2)}
+
+/* Auswertung */
+dialog{width:100%;max-width:none;height:100%;max-height:100%;margin:0 auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.sum{height:100%;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(110px + env(safe-area-inset-bottom,0px))}
+.chart{width:100%;height:150px;display:block;margin:12px 0 4px;border-radius:8px;background:var(--surface)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 15px var(--txt);padding:11px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+[hidden]{display:none !important}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <button class="chip" id="hrChip" type="button"><span class="dot"></span><span class="txt">Gurt verbinden</span></button>
+    <span class="chip" id="gpsChip"><span class="dot"></span><span class="txt">GPS sucht …</span></span>
+    <button class="chip" id="fsChip" type="button">Vollbild</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-view="ride" aria-selected="true">Fahrt</button>
+    <button role="tab" data-view="tabata" aria-selected="false">Tabata</button>
+    <button role="tab" data-view="vo2" aria-selected="false">VO2max</button>
+    <button role="tab" data-view="history" aria-selected="false">Verlauf</button>
+    <button role="tab" data-view="settings" aria-selected="false">Zonen</button>
+  </div>
+
+  <section id="view-ride">
+    <div class="note" id="noBt" hidden>Bluetooth ist in diesem Fenster nicht verfügbar. Öffne den Link in Chrome auf dem Android-Handy, dann kann die App den H10 koppeln.</div>
+    <div class="hero" id="hero">
+      <div class="hr" id="hrVal">--</div>
+      <div class="hr-side">
+        <div class="hr-zone" id="hrZone" hidden>–</div>
+        <div class="hr-sub" id="hrSub">Gurt nicht verbunden</div>
+      </div>
+    </div>
+    <div class="dauer"><span class="v" id="speed">0,0<small>km/h</small></span><span class="v" id="time">0:00:00</span></div>
+    <div class="grid">
+      <div class="cell"><div class="v" id="dist">0,00<small>km</small></div><div class="label">Distanz</div></div>
+      <div class="cell"><div class="v" id="avgHr">–</div><div class="label">Ø Puls</div></div>
+      <div class="cell"><div class="v" id="avgSpeed">0,0<small>km/h</small></div><div class="label">Ø Geschw.</div></div>
+      <div class="cell"><div class="v" id="maxHr">–</div><div class="label">Max. Puls</div></div>
+      <div class="cell"><div class="v" id="maxSpeed">0,0<small>km/h</small></div><div class="label">Max. Geschw.</div></div>
+      <div class="cell"><div class="v" id="max12">–</div><div class="label">Max. Puls 12 Monate</div></div>
+    </div>
+    <div class="zones" id="zones"></div>
+    <div class="actions" id="bar"><div class="inner" id="barInner"></div></div>
+  </section>
+
+  <section id="view-tabata" hidden>
+    <div class="tb-panel" id="tbPanel" data-phase="idle">
+      <div class="tb-phase" id="tbPhase">Tabata</div>
+      <div class="tb-time" id="tbTime">00:10</div>
+      <div class="tb-next" id="tbNext">8 Runden, 20 s Belastung, 10 s Pause</div>
+    </div>
+    <div class="grid">
+      <div class="cell"><div class="v" id="tbRounds">8</div><div class="label">Runden übrig</div></div>
+      <div class="cell"><div class="v" id="tbTotal">4:00</div><div class="label">Gesamt übrig</div></div>
+      <div class="cell"><div class="v" id="tbHr">–</div><div class="label">Puls</div></div>
+      <div class="cell"><div class="v" id="tbMax">–</div><div class="label">Max. Puls Tabata</div></div>
+    </div>
+    <p class="label tb-ride" id="tbRide"></p>
+    <div class="actions"><div class="inner" id="tbBar"></div></div>
+  </section>
+
+  <section id="view-vo2" hidden>
+    <div class="tb-panel" id="voPanel" data-phase="idle">
+      <div class="tb-phase" id="voPhase">VO2max</div>
+      <div class="tb-time" id="voTime">00:00</div>
+      <div class="vo-hint" id="voHint"></div>
+      <div class="tb-next" id="voNext"></div>
+    </div>
+    <div class="vo-progs" id="voProgs"></div>
+    <div class="grid">
+      <div class="cell"><div class="v" id="voHr">–</div><div class="label">Puls</div></div>
+      <div class="cell"><div class="v" id="voIn">–</div><div class="label">Im Ziel</div></div>
+      <div class="cell"><div class="v" id="voRep">–</div><div class="label">Wiederholung</div></div>
+      <div class="cell"><div class="v" id="voTotal">–</div><div class="label">Gesamt übrig</div></div>
+      <div class="cell"><div class="v" id="voMax">–</div><div class="label">Max. Puls</div></div>
+      <div class="cell"><div class="v" id="voTarget">–</div><div class="label">Zielpuls</div></div>
+    </div>
+    <div class="list" id="voList"></div>
+    <p class="label tb-ride" id="voRide"></p>
+    <div class="actions"><div class="inner" id="voBar"></div></div>
+    <details class="vo-cfg">
+      <summary>Intervalle einstellen</summary>
+      <div class="field"><label for="voWarm">Einrollen (Sek.)</label><input id="voWarm" type="number" inputmode="numeric" min="0" step="5"></div>
+      <div class="field"><label for="voWork">Belastung (Sek.)</label><input id="voWork" type="number" inputmode="numeric" min="5" step="5"></div>
+      <div class="field"><label for="voRest">Erholung (Sek.)</label><input id="voRest" type="number" inputmode="numeric" min="0" step="5"></div>
+      <div class="field"><label for="voReps">Wiederholungen</label><input id="voReps" type="number" inputmode="numeric" min="1" max="50" step="1"></div>
+      <div class="field"><label for="voSets">Sätze</label><input id="voSets" type="number" inputmode="numeric" min="1" max="10" step="1"></div>
+      <div class="field"><label for="voSetRest">Satzpause (Sek.)</label><input id="voSetRest" type="number" inputmode="numeric" min="0" step="5"></div>
+      <div class="field"><label for="voCool">Ausrollen (Sek.)</label><input id="voCool" type="number" inputmode="numeric" min="0" step="5"></div>
+      <div class="field"><label for="voName">Programmname</label><input id="voName" class="txt-in" type="text" maxlength="20" placeholder="z. B. 5×3"></div>
+      <div class="actions"><div class="inner"><button class="btn secondary" id="voSaveProg" type="button">Als Programm speichern</button><button class="btn ghost" id="voDelProg" type="button" hidden>Programm löschen</button></div></div>
+      <p class="explain">Zielpuls ist 85–95 % deines Maximalpulses. 0 Sekunden lassen eine Phase weg. Mit mehreren Sätzen wiederholt sich der Block, dazwischen liegt die Satzpause. Ändern geht, solange kein Training läuft.</p>
+    </details>
+  </section>
+
+  <section id="view-history" hidden>
+    <h2>Verlauf</h2>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="view-settings" hidden>
+    <h2>Pulszonen</h2>
+    <div class="field"><label for="inRest">Ruhepuls</label><input id="inRest" type="number" inputmode="numeric" min="30" max="120"></div>
+    <div class="field"><label for="inMax">Maximalpuls</label><input id="inMax" type="number" inputmode="numeric" min="120" max="230"></div>
+    <div class="zones" id="zonesPreview"></div>
+    <button class="btn primary save" id="saveSettings" type="button">Speichern</button>
+    <p class="explain">Die Zonen werden nach Karvonen berechnet: Ruhepuls plus 50, 60, 70, 80 und 90 % der Herzfrequenzreserve (Maximalpuls minus Ruhepuls).</p>
+  </section>
+</div>
+
+
+<dialog id="sumDlg"><div class="sum" id="sumBody"></div><div class="bar"><div class="inner" id="sumBar"></div></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const nf = (v, d) => v.toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+const pad = n => String(n).padStart(2, '0');
+const fmtTime = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+const fmtMin = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+
+let settings = Object.assign({rest: 54, max: 194}, store.get('pulsrad.settings', {}));
+let history = store.get('pulsrad.history', []);
+
+function bounds(rest, max) { const r = max - rest; return [0.5, 0.6, 0.7, 0.8, 0.9].map(p => Math.round(rest + p * r)).concat([max]); }
+function zoneOf(v, b) { for (let z = 5; z >= 1; z--) if (v >= b[z - 1]) return z; return 0; }
+function zoneColor(v, b) { const z = v ? zoneOf(v, b) : 0; return z > 0 ? `var(--z${z})` : ''; }
+
+/* ---------- Zonenbalken ---------- */
+function buildZones(el) {
+  el.innerHTML = '';
+  for (let z = 5; z >= 1; z--) {
+    const row = document.createElement('div');
+    row.className = 'zone';
+    row.style.setProperty('--zc', `var(--z${z})`);
+    row.style.setProperty('--zon', `var(--z-on-${z})`);
+    row.innerHTML = `<span class="n">${z}</span><span class="fill"></span><span class="r"></span><span class="t"></span>`;
+    el.appendChild(row);
+  }
+}
+function updateZones(el, b, zoneMs, active, showTime = true) {
+  const total = zoneMs ? zoneMs.slice(1).reduce((a, c) => a + c, 0) : 0;
+  [...el.children].forEach((row, i) => {
+    const z = 5 - i;
+    const hi = z === 5 ? b[5] : b[z] - 1;
+    row.querySelector('.r').textContent = `${b[z - 1]}–${hi}`;
+    row.querySelector('.t').textContent = showTime && zoneMs ? fmtMin(zoneMs[z]) : '';
+    const share = total ? zoneMs[z] / total : 0;
+    row.querySelector('.fill').style.width = `calc((100% - var(--nw)) * ${share})`;
+    row.classList.toggle('on', z === active);
+  });
+}
+
+/* ---------- Fahrt ---------- */
+const newRide = () => ({status: 'idle', start: null, activeMs: 0, distM: 0, maxKmh: 0, hrSum: 0, hrMs: 0, hrMax: 0, zoneMs: [0, 0, 0, 0, 0, 0], samples: [], lastSample: -5000, lastPos: null});
+let ride = newRide();
+const hr = {value: null, at: 0, contact: true, connected: false, battery: null};
+const gps = {kmh: 0, at: 0};
+
+buildZones($('#zones'));
+buildZones($('#zonesPreview'));
+
+let lastTick = Date.now();
+function tick() {
+  const now = Date.now(), dt = now - lastTick; lastTick = now;
+  const valid = hr.value && now - hr.at < 5000;
+  if (ride.status === 'running') {
+    ride.activeMs += dt;
+    if (valid) {
+      ride.hrSum += hr.value * dt; ride.hrMs += dt;
+      ride.zoneMs[zoneOf(hr.value, bounds(settings.rest, settings.max))] += dt;
+      if (hr.value > ride.hrMax) ride.hrMax = hr.value;
+    }
+    if (ride.activeMs - ride.lastSample >= 5000) {
+      ride.lastSample = ride.activeMs;
+      ride.samples.push([Math.round(ride.activeMs / 1000), valid ? hr.value : null]);
+    }
+  }
+  if (now - gps.at > 6000) gps.kmh = 0;
+  render(valid);
+  tbTick(valid);
+  voTick(valid);
+}
+setInterval(tick, 500);
+
+function render(valid) {
+  const b = bounds(settings.rest, settings.max);
+  const z = valid ? zoneOf(hr.value, b) : -1;
+  $('#hero').style.setProperty('--cur', z > 0 ? `var(--z${z})` : 'var(--ink)');
+  $('#hrVal').textContent = valid ? hr.value : '–';
+  $('#hrVal').classList.toggle('empty', !valid);
+  if (valid) {
+    $('#hrZone').textContent = z > 0 ? `Zone ${z}` : 'Unter Zone 1';
+    $('#hrSub').textContent = `${Math.round((hr.value - settings.rest) / (settings.max - settings.rest) * 100)} % der Reserve`;
+  } else {
+    $('#hrZone').textContent = '–';
+    $('#hrSub').textContent = !hr.connected ? 'Gurt nicht verbunden' : (hr.contact ? 'Warte auf Puls …' : 'Kein Hautkontakt');
+  }
+  $('#time').textContent = fmtTime(ride.activeMs);
+  $('#dist').innerHTML = `${nf(ride.distM / 1000, 2)}<small>km</small>`;
+  $('#speed').innerHTML = `${nf(gps.kmh, 1)}<small>km/h</small>`;
+  const avg = ride.activeMs ? ride.distM / 1000 / (ride.activeMs / 3.6e6) : 0;
+  $('#avgSpeed').innerHTML = `${nf(avg, 1)}<small>km/h</small>`;
+  $('#avgHr').textContent = ride.hrMs ? Math.round(ride.hrSum / ride.hrMs) : '–';
+  const since = Date.now() - 365 * 864e5;
+  const max12 = Math.max(ride.hrMax || 0, ...history.filter(h => h.start >= since && h.maxHr).map(h => h.maxHr));
+  $('#max12').textContent = max12 || '–';
+  $('#max12').style.color = zoneColor(max12, b);
+  $('#avgHr').style.color = ride.hrMs ? zoneColor(Math.round(ride.hrSum / ride.hrMs), b) : '';
+  $('#maxHr').style.color = zoneColor(ride.hrMax, b);
+  $('#maxHr').textContent = ride.hrMax || '–';
+  $('#maxSpeed').innerHTML = `${nf(ride.maxKmh, 1)}<small>km/h</small>`;
+  updateZones($('#zones'), b, ride.zoneMs, z);
+}
+
+function renderBar() {
+  const el = $('#barInner'); el.innerHTML = '';
+  const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; el.appendChild(bt); };
+  if (ride.status === 'idle') add('Start', 'primary', startRide);
+  if (ride.status === 'running') { add('Pause', 'secondary', pauseRide); add('Beenden', 'stop', endRide); }
+  if (ride.status === 'paused') { add('Weiter', 'primary', resumeRide); add('Beenden', 'stop', endRide); }
+}
+function startRide() { ride = newRide(); ride.status = 'running'; ride.start = Date.now(); lastTick = Date.now(); lockScreen(); renderBar(); }
+function pauseRide() { ride.status = 'paused'; ride.lastPos = null; renderBar(); }
+function resumeRide() { ride.status = 'running'; ride.lastPos = null; lastTick = Date.now(); lockScreen(); renderBar(); }
+function endRide() { ride.status = 'paused'; ride.lastPos = null; renderBar(); openSummary(summarize(ride), 'new'); }
+
+function summarize(r) {
+  return {id: r.start, start: r.start, durMs: r.activeMs, distM: r.distM,
+    avgKmh: r.activeMs ? r.distM / 1000 / (r.activeMs / 3.6e6) : 0, maxKmh: r.maxKmh,
+    avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null,
+    zoneMs: r.zoneMs.slice(), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
+}
+
+/* ---------- Bildschirm wach halten ---------- */
+let wakeLock = null;
+async function lockScreen() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {} }
+function unlockScreen() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && anyActive()) lockScreen(); });
+window.addEventListener('beforeunload', e => { if (ride.status !== 'idle') { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- Polar H10 per Bluetooth ---------- */
+let device = null, manualDisconnect = false;
+function setChip(id, text, state) { const c = $(id); c.className = 'chip ' + (state || ''); c.querySelector('.txt').textContent = text; }
+function updateHrChip() { setChip('#hrChip', hr.battery != null ? `Gurt ${hr.battery} %` : 'Gurt verbunden', 'ok'); $('#hrChip').title = 'Akku des Gurts'; }
+function showNoBt() { $('#noBt').hidden = false; }
+if (!navigator.bluetooth) showNoBt();
+
+$('#hrChip').onclick = async () => {
+  if (!navigator.bluetooth) { showNoBt(); toast('Bluetooth geht nur in Chrome auf Android'); return; }
+  if (device && device.gatt.connected) {
+    if (armed('hr')) { manualDisconnect = true; device.gatt.disconnect(); } else toast('Zum Trennen nochmal tippen');
+    return;
+  }
+  try {
+    setChip('#hrChip', 'Verbinde …', 'warn');
+    device = await navigator.bluetooth.requestDevice({filters: [{services: ['heart_rate']}], optionalServices: ['battery_service']});
+    device.addEventListener('gattserverdisconnected', onDisconnect);
+    await setupGatt();
+  } catch (e) {
+    if (e.name === 'NotFoundError') setChip('#hrChip', 'Gurt verbinden', '');
+    else if (e.name === 'SecurityError' || e.name === 'NotAllowedError') { showNoBt(); setChip('#hrChip', 'Gurt verbinden', 'bad'); }
+    else { setChip('#hrChip', 'Gurt verbinden', 'bad'); toast('Verbindung fehlgeschlagen. Gurt anfeuchten und erneut tippen.'); }
+  }
+};
+
+async function setupGatt() {
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService('heart_rate');
+  const ch = await svc.getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', onHr);
+  await ch.startNotifications();
+  hr.connected = true; hr.battery = null;
+  try {
+    const bs = await server.getPrimaryService('battery_service');
+    const bc = await bs.getCharacteristic('battery_level');
+    hr.battery = (await bc.readValue()).getUint8(0);
+  } catch (e) {}
+  updateHrChip();
+}
+
+function onHr(ev) {
+  const dv = ev.target.value, f = dv.getUint8(0);
+  const v = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
+  hr.contact = !(f & 4) || !!(f & 2);
+  if (v > 0 && hr.contact) { hr.value = v; hr.at = Date.now(); }
+}
+
+async function onDisconnect() {
+  hr.connected = false;
+  if (manualDisconnect) { manualDisconnect = false; hr.battery = null; setChip('#hrChip', 'Gurt verbinden', ''); return; }
+  setChip('#hrChip', 'Gurt getrennt, verbinde neu …', 'bad');
+  for (let i = 0; i < 10; i++) {
+    await sleep(Math.min(1000 * 2 ** i, 15000));
+    if (!device || device.gatt.connected) return;
+    try { await setupGatt(); toast('Gurt wieder verbunden'); return; } catch (e) {}
+  }
+  setChip('#hrChip', 'Gurt verbinden', 'bad');
+}
+
+/* ---------- GPS ---------- */
+function haversine(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function onPos(p) {
+  const c = p.coords; gps.at = Date.now();
+  setChip('#gpsChip', `GPS ±${Math.round(c.accuracy)} m`, c.accuracy <= 20 ? 'ok' : 'warn');
+  let spd = (c.speed != null && !isNaN(c.speed)) ? c.speed : null;
+  const pos = {lat: c.latitude, lon: c.longitude, t: p.timestamp};
+  if (ride.status === 'running' && c.accuracy <= 35) {
+    if (ride.lastPos) {
+      const d = haversine(ride.lastPos, pos), dtS = (pos.t - ride.lastPos.t) / 1000;
+      if (spd == null && dtS > 0) spd = d / dtS;
+      const moving = spd == null ? d > 4 : spd > 0.8;
+      const plausible = dtS > 0 && d / dtS < 25;
+      if (moving && plausible) ride.distM += d;
+    }
+    ride.lastPos = pos;
+  }
+  if (spd != null) {
+    const kmh = spd * 3.6;
+    gps.kmh = kmh < 2 ? 0 : (gps.kmh ? gps.kmh * 0.5 + kmh * 0.5 : kmh);
+    if (ride.status === 'running' && gps.kmh > ride.maxKmh) ride.maxKmh = gps.kmh;
+  }
+}
+function onPosErr(e) { setChip('#gpsChip', e.code === 1 ? 'GPS gesperrt' : 'GPS sucht …', e.code === 1 ? 'bad' : 'warn'); }
+if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onPosErr, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+else setChip('#gpsChip', 'Kein GPS', 'bad');
+
+/* ---------- Auswertung ---------- */
+const fmtDate = ts => new Date(ts).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+function chartSvg(s) {
+  const pts = s.samples.filter(p => p[1]);
+  if (pts.length < 2) return '<p class="muted">Zu wenig Pulsdaten für eine Kurve.</p>';
+  const b = bounds(s.rest, s.max), vals = pts.map(p => p[1]);
+  const yMin = Math.min(b[0] - 10, ...vals) - 2, yMax = Math.max(s.max, ...vals);
+  const W = 320, H = 150, tMax = pts[pts.length - 1][0] || 1;
+  const y = v => H - (v - yMin) / (yMax - yMin) * H, x = t => t / tMax * W;
+  let bands = '';
+  for (let z = 1; z <= 5; z++) {
+    const top = y(z < 5 ? b[z] : yMax), bot = y(b[z - 1]);
+    bands += `<rect x="0" y="${top.toFixed(1)}" width="${W}" height="${Math.max(0, bot - top).toFixed(1)}" fill="var(--z${z})" opacity=".16"/>`;
+  }
+  const line = pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Pulsverlauf">${bands}<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function openSummary(s, mode) {
+  const body = $('#sumBody');
+  body.innerHTML = `
+    <h2>${mode === 'new' ? 'Fahrt beendet' : 'Fahrt'}</h2>
+    <p class="muted" style="margin:0 0 10px">${fmtDate(s.start)}</p>
+    <div class="grid">
+      <div class="cell"><div class="v">${fmtTime(s.durMs)}</div><div class="label">Dauer</div></div>
+      <div class="cell"><div class="v">${nf(s.distM / 1000, 2)}<small>km</small></div><div class="label">Distanz</div></div>
+      <div class="cell"><div class="v">${nf(s.avgKmh, 1)}<small>km/h</small></div><div class="label">Ø Geschw.</div></div>
+      <div class="cell"><div class="v">${nf(s.maxKmh, 1)}<small>km/h</small></div><div class="label">Max. Geschw.</div></div>
+      <div class="cell"><div class="v" style="color:${zoneColor(s.avgHr, bounds(s.rest, s.max))}">${s.avgHr ?? '–'}</div><div class="label">Ø Puls</div></div>
+      <div class="cell"><div class="v" style="color:${zoneColor(s.maxHr, bounds(s.rest, s.max))}">${s.maxHr ?? '–'}</div><div class="label">Max. Puls</div></div>
+    </div>
+    ${chartSvg(s)}
+    <div class="zones" id="sumZones"></div>
+    <p class="explain">Zonen berechnet mit Ruhepuls ${s.rest} und Maximalpuls ${s.max}.</p>`;
+  buildZones($('#sumZones'));
+  updateZones($('#sumZones'), bounds(s.rest, s.max), s.zoneMs, -1);
+
+  const bar = $('#sumBar'); bar.innerHTML = '';
+  const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; bar.appendChild(bt); };
+  const dlg = $('#sumDlg');
+  if (mode === 'new') {
+    add('Weiterfahren', 'secondary', () => { dlg.close(); resumeRide(); });
+    add('Verwerfen', 'ghost', function () {
+      if (!armed('discard')) { this.textContent = 'Wirklich?'; setTimeout(() => { this.textContent = 'Verwerfen'; }, 3000); return; }
+      dlg.close(); finishRide();
+    });
+    add('Speichern', 'primary', () => {
+      history.unshift(s);
+      if (!store.set('pulsrad.history', history)) toast('Speichern fehlgeschlagen'); else toast('Fahrt gespeichert');
+      dlg.close(); finishRide(); renderHistory();
+    });
+  } else {
+    add('Löschen', 'ghost', function () {
+      if (!armed('del')) { this.textContent = 'Wirklich löschen?'; setTimeout(() => { this.textContent = 'Löschen'; }, 3000); return; }
+      history = history.filter(h => h.id !== s.id); store.set('pulsrad.history', history);
+      dlg.close(); renderHistory(); toast('Fahrt gelöscht');
+    });
+    add('Schließen', 'primary', () => dlg.close());
+  }
+  body.scrollTop = 0;
+  dlg.showModal();
+}
+function finishRide() { ride = newRide(); if (!anyActive()) unlockScreen(); renderBar(); }
+
+/* ---------- Verlauf ---------- */
+function renderHistory() {
+  const el = $('#list'); el.innerHTML = '';
+  if (!history.length) { el.innerHTML = '<p class="muted">Noch keine Fahrten. Starte unter „Fahrt“ deine erste Aufzeichnung.</p>'; return; }
+  history.forEach(s => {
+    const bt = document.createElement('button'); bt.className = 'item'; bt.type = 'button';
+    bt.innerHTML = `<span class="d">${fmtDate(s.start)}</span><span class="k">${nf(s.distM / 1000, 1)}<small> km</small></span><span class="s">${fmtTime(s.durMs)} h, Ø ${nf(s.avgKmh, 1)} km/h, Ø Puls <b style="color:${zoneColor(s.avgHr, bounds(s.rest, s.max))}">${s.avgHr ?? '–'}</b></span>`;
+    bt.onclick = () => openSummary(s, 'history');
+    el.appendChild(bt);
+  });
+}
+
+/* ---------- Einstellungen ---------- */
+function previewSettings() {
+  const r = +$('#inRest').value, m = +$('#inMax').value;
+  if (r >= 30 && m > r + 40) updateZones($('#zonesPreview'), bounds(r, m), null, -1, false);
+}
+function loadSettingsForm() { $('#inRest').value = settings.rest; $('#inMax').value = settings.max; previewSettings(); }
+$('#inRest').oninput = previewSettings;
+$('#inMax').oninput = previewSettings;
+$('#saveSettings').onclick = () => {
+  const r = Math.round(+$('#inRest').value), m = Math.round(+$('#inMax').value);
+  if (!(r >= 30 && r <= 120)) return toast('Ruhepuls zwischen 30 und 120 eingeben');
+  if (!(m >= 120 && m <= 230)) return toast('Maximalpuls zwischen 120 und 230 eingeben');
+  if (m <= r + 40) return toast('Maximalpuls muss deutlich über dem Ruhepuls liegen');
+  settings = {rest: r, max: m};
+  toast(store.set('pulsrad.settings', settings) ? 'Gespeichert' : 'Speichern fehlgeschlagen');
+};
+
+/* ---------- Tabata ---------- */
+const TB = {prep: 3000, work: 20000, rest: 10000, rounds: 8};
+const tbPhases = (() => { const p = [{t: 'prep', ms: TB.prep}]; for (let r = 1; r <= TB.rounds; r++) { p.push({t: 'work', ms: TB.work}); if (r < TB.rounds) p.push({t: 'rest', ms: TB.rest}); } return p; })();
+const tbNames = {prep: 'Vorbereitung', work: 'Belastung', rest: 'Pause'};
+const tbNew = () => ({status: 'idle', i: 0, end: 0, left: tbPhases[0].ms, maxHr: 0, lastBeep: null});
+let tb = tbNew();
+let actx = null;
+function audio() { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function beep(freq, dur) {
+  try {
+    if (!actx) return;
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+    o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function vib(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+const fmtMS = ms => { const s = Math.ceil(ms / 1000); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
+
+function tbStart() {
+  audio();
+  if (tb.status === 'idle' || tb.status === 'done') { tb = tbNew(); tb.status = 'running'; tb.end = Date.now() + tbPhases[0].ms; }
+  else { tb.status = 'running'; tb.end = Date.now() + tb.left; }
+  lockScreen(); renderTbBar();
+}
+function tbPause() { tb.left = Math.max(0, tb.end - Date.now()); tb.status = 'paused'; renderTbBar(); }
+function tbReset() { tb = tbNew(); if (!anyActive()) unlockScreen(); renderTbBar(); }
+
+function tbTick(valid) {
+  if (tb.status === 'running') {
+    let left = tb.end - Date.now();
+    while (left <= 0) {
+      tb.i++;
+      if (tb.i >= tbPhases.length) {
+        tb.status = 'done'; tb.left = 0; beep(880, 0.9); vib([300, 120, 300]);
+        if (!anyActive()) unlockScreen();
+        renderTbBar(); break;
+      }
+      tb.end += tbPhases[tb.i].ms; left = tb.end - Date.now();
+      const work = tbPhases[tb.i].t === 'work';
+      beep(work ? 1046 : 660, 0.45); vib(work ? [250] : [100, 80, 100]);
+    }
+    if (tb.status === 'running') {
+      tb.left = left;
+      const s = Math.ceil(left / 1000), key = tb.i + ':' + s;
+      if (s >= 1 && s <= 3 && tb.lastBeep !== key) { tb.lastBeep = key; beep(520, 0.15); }
+      if (valid && hr.value > tb.maxHr) tb.maxHr = hr.value;
+    }
+  }
+  renderTb(valid);
+}
+
+function renderTb(valid) {
+  const b = bounds(settings.rest, settings.max);
+  const done = tb.status === 'done', idle = tb.status === 'idle';
+  const ph = done ? null : tbPhases[tb.i];
+  $('#tbPanel').dataset.phase = idle || done ? 'idle' : ph.t;
+  $('#tbPhase').textContent = idle ? 'Tabata' : done ? 'Geschafft' : tbNames[ph.t] + (tb.status === 'paused' ? ', angehalten' : '');
+  $('#tbTime').textContent = fmtMS(done ? 0 : tb.left);
+  const nxt = done ? null : tbPhases[tb.i + 1];
+  $('#tbNext').textContent = idle ? '8 Runden, 20 s Belastung, 10 s Pause' : done ? 'Alle 8 Runden erledigt' : nxt ? `Als Nächstes: ${tbNames[nxt.t]}` : 'Letzte Runde!';
+  const doneWork = done ? TB.rounds : tbPhases.slice(0, tb.i).filter(p => p.t === 'work').length;
+  $('#tbRounds').textContent = TB.rounds - doneWork;
+  const rest = done ? 0 : tb.left + tbPhases.slice(tb.i + 1).reduce((a, p) => a + p.ms, 0);
+  $('#tbTotal').textContent = fmtMS(rest);
+  $('#tbHr').textContent = valid ? hr.value : '–';
+  $('#tbHr').style.color = valid ? zoneColor(hr.value, b) : '';
+  $('#tbMax').textContent = tb.maxHr || '–';
+  $('#tbMax').style.color = zoneColor(tb.maxHr, b);
+  $('#tbRide').textContent = ride.status === 'idle' ? '' : `Fahrt ${ride.status === 'running' ? 'läuft' : 'pausiert'}: ${nf(ride.distM / 1000, 2)} km, ${fmtTime(ride.activeMs)}`;
+}
+
+function renderTbBar() {
+  const el = $('#tbBar'); el.innerHTML = '';
+  const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; el.appendChild(bt); };
+  if (tb.status === 'idle') add('Tabata starten', 'primary', tbStart);
+  if (tb.status === 'done') { add('Zurücksetzen', 'secondary', tbReset); add('Nochmal', 'primary', tbStart); }
+  if (tb.status === 'running') { add('Anhalten', 'secondary', tbPause); add('Abbrechen', 'ghost', tbReset); }
+  if (tb.status === 'paused') { add('Weiter', 'primary', tbStart); add('Abbrechen', 'ghost', tbReset); }
+}
+
+/* ---------- VO2max ---------- */
+const VO_BUILTIN = [
+  {name: '4×4', cfg: {warm: 300, work: 240, rest: 180, reps: 4, sets: 1, setRest: 0, cool: 300}},
+  {name: '30/15', cfg: {warm: 300, work: 30, rest: 15, reps: 13, sets: 3, setRest: 180, cool: 300}}
+];
+const VO_KEYS = ['warm', 'work', 'rest', 'reps', 'sets', 'setRest', 'cool'];
+const cap = k => k[0].toUpperCase() + k.slice(1);
+let voProgs = store.get('pulsrad.vo2progs', []);
+let voState = store.get('pulsrad.vo2sec', null) || {name: '4×4', cfg: Object.assign({}, VO_BUILTIN[0].cfg)};
+let voCfg = voState.cfg;
+const voNames = {warm: 'Einrollen', work: 'Belastung', rest: 'Erholung', setrest: 'Satzpause', cool: 'Ausrollen'};
+function voBuild() {
+  const p = [], c = voCfg, ms = s => s * 1000;
+  if (c.warm > 0) p.push({t: 'warm', ms: ms(c.warm)});
+  for (let s = 1; s <= c.sets; s++) {
+    for (let r = 1; r <= c.reps; r++) {
+      p.push({t: 'work', ms: ms(c.work), r, s, g: c.sets > 1 ? s : r});
+      if (r < c.reps && c.rest > 0) p.push({t: 'rest', ms: ms(c.rest)});
+    }
+    if (s < c.sets && c.setRest > 0) p.push({t: 'setrest', ms: ms(c.setRest)});
+  }
+  if (c.cool > 0) p.push({t: 'cool', ms: ms(c.cool)});
+  return p;
+}
+const fmtDur = s => s < 60 ? `${s} s` : (s % 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} Min.` : `${s / 60} Min.`);
+function voDescribe() {
+  const c = voCfg;
+  let t = `${c.reps} × ${fmtDur(c.work)} hart` + (c.rest > 0 ? `, ${fmtDur(c.rest)} locker` : '');
+  if (c.sets > 1) t = `${c.sets} Sätze à ${t}` + (c.setRest > 0 ? `, ${fmtDur(c.setRest)} Satzpause` : '');
+  return t;
+}
+const voTargetRange = () => [Math.round(settings.max * 0.85), Math.round(settings.max * 0.95)];
+const voNew = () => { const ph = voBuild(); return {status: 'idle', ph, i: 0, end: 0, left: ph[0].ms, maxHr: 0, lastBeep: null, lastT: 0, ints: []}; };
+let vo = voNew();
+function anyActive() { return ride.status !== 'idle' || tb.status === 'running' || vo.status === 'running'; }
+
+function voStart() {
+  audio();
+  if (vo.status === 'idle' || vo.status === 'done') { vo = voNew(); vo.status = 'running'; vo.end = Date.now() + vo.ph[0].ms; }
+  else { vo.status = 'running'; vo.end = Date.now() + vo.left; }
+  vo.lastT = Date.now();
+  lockScreen(); renderVoBar();
+}
+function voPause() { vo.left = Math.max(0, vo.end - Date.now()); vo.status = 'paused'; renderVoBar(); }
+function voReset() { vo = voNew(); if (!anyActive()) unlockScreen(); renderVoBar(); }
+
+function voTick(valid) {
+  if (vo.status === 'running') {
+    const now = Date.now(), dt = vo.lastT ? now - vo.lastT : 0; vo.lastT = now;
+    const cur = vo.ph[vo.i];
+    if (valid) {
+      if (hr.value > vo.maxHr) vo.maxHr = hr.value;
+      if (cur.t === 'work') {
+        const it = vo.ints[cur.g - 1] || (vo.ints[cur.g - 1] = {hrSum: 0, hrMs: 0, inMs: 0});
+        const [lo, hi] = voTargetRange();
+        it.hrSum += hr.value * dt; it.hrMs += dt;
+        if (hr.value >= lo && hr.value <= hi) it.inMs += dt;
+      }
+    }
+    let left = vo.end - now;
+    while (left <= 0) {
+      vo.i++;
+      if (vo.i >= vo.ph.length) {
+        vo.status = 'done'; vo.left = 0; beep(880, 0.9); vib([300, 120, 300]);
+        if (!anyActive()) unlockScreen();
+        renderVoBar(); break;
+      }
+      vo.end += vo.ph[vo.i].ms; left = vo.end - now;
+      const work = vo.ph[vo.i].t === 'work';
+      beep(work ? 1046 : 660, 0.45); vib(work ? [250] : [100, 80, 100]);
+    }
+    if (vo.status === 'running') {
+      vo.left = left;
+      const s = Math.ceil(left / 1000), key = vo.i + ':' + s;
+      if (s >= 1 && s <= 3 && vo.lastBeep !== key) { vo.lastBeep = key; beep(520, 0.15); }
+    }
+  }
+  renderVo(valid);
+}
+
+function renderVo(valid) {
+  const b = bounds(settings.rest, settings.max), [lo, hi] = voTargetRange(), c = voCfg;
+  const done = vo.status === 'done', idle = vo.status === 'idle';
+  const ph = done ? null : vo.ph[vo.i];
+  const map = {warm: 'prep', cool: 'prep', work: 'work', rest: 'rest', setrest: 'rest'};
+  $('#voPanel').dataset.phase = idle || done ? 'idle' : map[ph.t];
+  let label = idle ? (voState.name || 'VO2max') : done ? 'Geschafft' : voNames[ph.t];
+  if (!idle && !done && ph.t === 'work') label += ` ${ph.r}/${c.reps}` + (c.sets > 1 ? `, Satz ${ph.s}/${c.sets}` : '');
+  if (vo.status === 'paused') label += ', angehalten';
+  $('#voPhase').textContent = label;
+  $('#voTime').textContent = fmtMS(done ? 0 : vo.left);
+  let hint = '';
+  if (!idle && !done && ph.t === 'work') hint = !valid ? 'Kein Puls' : hr.value < lo ? 'Mehr Druck' : hr.value > hi ? 'Zu hoch, etwas raus' : 'Im Ziel';
+  $('#voHint').textContent = hint;
+  const nxt = done ? null : vo.ph[vo.i + 1];
+  $('#voNext').textContent = idle ? voDescribe() : done ? 'Alle Intervalle erledigt' : nxt ? `Als Nächstes: ${voNames[nxt.t]}` : 'Letzte Phase';
+  $('#voHr').textContent = valid ? hr.value : '–';
+  $('#voHr').style.color = valid ? zoneColor(hr.value, b) : '';
+  const curInt = ph && ph.t === 'work' ? vo.ints[ph.g - 1] : null;
+  $('#voIn').textContent = curInt ? fmtMin(curInt.inMs) : '–';
+  const total = c.reps * c.sets;
+  const doneWork = done ? total : vo.ph.slice(0, vo.i).filter(p => p.t === 'work').length;
+  $('#voRep').textContent = `${doneWork}/${total}`;
+  const rest = done ? 0 : vo.left + vo.ph.slice(vo.i + 1).reduce((a, p) => a + p.ms, 0);
+  $('#voTotal').textContent = fmtMS(rest);
+  $('#voMax').textContent = vo.maxHr || '–';
+  $('#voMax').style.color = zoneColor(vo.maxHr, b);
+  $('#voTarget').textContent = `${lo}–${hi}`;
+  $('#voList').innerHTML = vo.ints.map((it, n) => {
+    if (!it) return '';
+    const avg = it.hrMs ? Math.round(it.hrSum / it.hrMs) : null;
+    return `<div class="vo-row"><span>${c.sets > 1 ? `Satz ${n + 1}` : `${n + 1}. Intervall`}</span><span>Ø <b style="color:${zoneColor(avg, b)}">${avg ?? '–'}</b>, ${fmtMin(it.inMs)} im Ziel</span></div>`;
+  }).join('');
+  $('#voRide').textContent = ride.status === 'idle' ? '' : `Fahrt ${ride.status === 'running' ? 'läuft' : 'pausiert'}: ${nf(ride.distM / 1000, 2)} km, ${fmtTime(ride.activeMs)}`;
+}
+
+function renderVoBar() {
+  const el = $('#voBar'); el.innerHTML = '';
+  const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; el.appendChild(bt); };
+  if (vo.status === 'idle') add('Training starten', 'primary', voStart);
+  if (vo.status === 'done') { add('Zurücksetzen', 'secondary', voReset); add('Nochmal', 'primary', voStart); }
+  if (vo.status === 'running') { add('Anhalten', 'secondary', voPause); add('Abbrechen', 'ghost', voReset); }
+  if (vo.status === 'paused') { add('Weiter', 'primary', voStart); add('Abbrechen', 'ghost', voReset); }
+  document.querySelectorAll('.vo-cfg input, .vo-cfg button').forEach(i => i.disabled = vo.status !== 'idle');
+  renderVoProgs();
+}
+
+/* Programme */
+function saveVoState() { store.set('pulsrad.vo2sec', voState); }
+function fillVoForm() { VO_KEYS.forEach(k => { $('#vo' + cap(k)).value = voCfg[k]; }); $('#voName').value = voState.name || ''; }
+function renderVoProgs() {
+  const el = $('#voProgs'); el.innerHTML = '';
+  el.hidden = vo.status !== 'idle';
+  [...VO_BUILTIN, ...voProgs].forEach(p => {
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.className = 'chip'; bt.textContent = p.name;
+    bt.setAttribute('aria-pressed', p.name === voState.name);
+    bt.onclick = () => { voState = {name: p.name, cfg: Object.assign({}, p.cfg)}; voCfg = voState.cfg; saveVoState(); fillVoForm(); vo = voNew(); renderVoProgs(); };
+    el.appendChild(bt);
+  });
+  $('#voDelProg').hidden = !voProgs.some(p => p.name === voState.name);
+}
+VO_KEYS.forEach(k => {
+  const el = $('#vo' + cap(k));
+  el.onchange = () => {
+    let v = Math.round(parseFloat(String(el.value).replace(',', '.')));
+    if (isNaN(v) || v < 0) v = 0;
+    if (k === 'reps') v = Math.max(1, Math.min(50, v));
+    else if (k === 'sets') v = Math.max(1, Math.min(10, v));
+    else v = Math.min(3600, v);
+    if (k === 'work') v = Math.max(5, v);
+    voCfg = Object.assign({}, voCfg, {[k]: v});
+    voState = {name: null, cfg: voCfg};
+    el.value = v; $('#voName').value = '';
+    saveVoState(); vo = voNew(); renderVoProgs();
+  };
+});
+$('#voSaveProg').onclick = () => {
+  const name = $('#voName').value.trim();
+  if (!name) return toast('Bitte einen Programmnamen eingeben');
+  if (VO_BUILTIN.some(p => p.name === name)) return toast('Diesen Namen gibt es schon');
+  voProgs = voProgs.filter(p => p.name !== name).concat([{name, cfg: Object.assign({}, voCfg)}]);
+  voState = {name, cfg: voCfg};
+  store.set('pulsrad.vo2progs', voProgs); saveVoState(); renderVoProgs();
+  toast(`Programm „${name}“ gespeichert`);
+};
+$('#voDelProg').onclick = function () {
+  if (!armed('vodel')) { this.textContent = 'Wirklich löschen?'; setTimeout(() => { this.textContent = 'Programm löschen'; }, 3000); return; }
+  voProgs = voProgs.filter(p => p.name !== voState.name);
+  store.set('pulsrad.vo2progs', voProgs);
+  voState = {name: null, cfg: voCfg}; saveVoState();
+  this.textContent = 'Programm löschen'; fillVoForm(); renderVoProgs(); toast('Programm gelöscht');
+};
+fillVoForm();
+
+/* ---------- Navigation & Hinweise ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  const v = b.dataset.view;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['ride', 'tabata', 'vo2', 'history', 'settings'].forEach(n => $('#view-' + n).hidden = n !== v);
+  $('#bar').hidden = v !== 'ride';
+  if (v === 'history') renderHistory();
+  if (v === 'settings') loadSettingsForm();
+});
+$('#fsChip').onclick = async () => {
+  if (!document.fullscreenEnabled) { toast('Vollbild ist in diesem Fenster nicht erlaubt'); return; }
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({navigationUI: 'hide'});
+  } catch (e) { toast('Vollbild ist in diesem Fenster nicht erlaubt'); }
+};
+document.addEventListener('fullscreenchange', () => { $('#fsChip').textContent = document.fullscreenElement ? 'Vollbild aus' : 'Vollbild'; });
+const arm = {};
+function armed(k) { const now = Date.now(); if (arm[k] && now - arm[k] < 3000) { arm[k] = 0; return true; } arm[k] = now; return false; }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+
+renderBar();
+renderTbBar();
+renderVoBar();
+tick();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
