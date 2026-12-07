@@ -188,7 +188,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="cell"><div class="v" id="avgSpeed">0,0<small>km/h</small></div><div class="label">Ø Geschw.</div></div>
       <div class="cell"><div class="v" id="maxHr">–</div><div class="label">Max. Puls</div></div>
       <div class="cell"><div class="v" id="maxSpeed">0,0<small>km/h</small></div><div class="label">Max. Geschw.</div></div>
-      <div class="cell"><div class="v" id="max12">–</div><div class="label">Max. Puls 12 Monate</div></div>
+      <div class="cell"><div class="v" id="max12">–</div><div class="label">Max. Puls 12 Monate / gesamt</div></div>
     </div>
     <div class="zones" id="zones"></div>
     <div class="actions" id="bar"><div class="inner" id="barInner"></div></div>
@@ -380,8 +380,8 @@ function render(valid) {
   $('#avgHr').textContent = ride.hrMs ? Math.round(ride.hrSum / ride.hrMs) : '–';
   const since = Date.now() - 365 * 864e5;
   const max12 = Math.max(ride.hrMax || 0, ...history.filter(h => h.start >= since && h.maxHr).map(h => h.maxHr));
-  $('#max12').textContent = max12 || '–';
-  $('#max12').style.color = zoneColor(max12, b);
+  const maxAll = Math.max(ride.hrMax || 0, ...history.filter(h => h.maxHr).map(h => h.maxHr));
+  $('#max12').innerHTML = `<span style="color:${zoneColor(max12, b)}">${max12 || '–'}</span><small> / </small><span style="color:${zoneColor(maxAll, b)}">${maxAll || '–'}</span>`;
   $('#avgHr').style.color = ride.hrMs ? zoneColor(Math.round(ride.hrSum / ride.hrMs), b) : '';
   $('#maxHr').style.color = zoneColor(ride.hrMax, b);
   $('#maxHr').textContent = ride.hrMax || '–';
