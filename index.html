@@ -84,6 +84,7 @@ h3{font:700 clamp(22px,5.4vw,50px)/1.1 var(--num);margin:18px 0 6px}
 .per-z span{border-radius:7px;padding:5px 0 4px;text-align:center;background:color-mix(in srgb,var(--zc) 18%,var(--surface));font:600 clamp(16px,3.9vw,38px)/1.1 var(--num);font-variant-numeric:tabular-nums}
 .per-z span i{display:block;font:600 clamp(11px,2.7vw,26px) var(--txt);font-style:normal;color:var(--zc)}
 .backup p{margin:8px 0 0}
+.sup{font:600 .42em/1 var(--num);vertical-align:super;margin-left:2px;opacity:.85}
 .hr-sub{font:500 clamp(14px,3.4vw,32px)/1.35 var(--txt);color:var(--ink-2);margin-top:4px}
 
 .dauer{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:6px 0 4px}
@@ -360,7 +361,8 @@ function tick() {
     if (valid) {
       ride.hrSum += hr.value * dt; ride.hrMs += dt;
       ride.zoneMs[zoneOf(hr.value, bounds(settings.rest, settings.max))] += dt;
-      if (hr.value > ride.hrMax) ride.hrMax = hr.value;
+      if (hr.value > ride.hrMax) { ride.hrMax = hr.value; ride.hrMaxMs = 0; }
+      if (hr.value === ride.hrMax) ride.hrMaxMs = (ride.hrMaxMs || 0) + dt;
     }
     if (ride.activeMs - ride.lastSample >= 5000) {
       ride.lastSample = ride.activeMs;
@@ -409,7 +411,10 @@ function render(valid) {
     recTs = recRide ? recRide.start : Date.now();
   }
   $('#max12Lbl').textContent = recTs ? `Max. Puls 12 Monate / ${new Date(recTs).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})}` : 'Max. Puls 12 Monate / gesamt';
-  $('#max12').innerHTML = `<span style="color:${zoneColor(max12, b)}">${max12 || '–'}</span><small> / </small><span style="color:${zoneColor(maxAll, b)}">${maxAll || '–'}</span>`;
+  const secs12 = history.filter(h => h.start >= since && h.maxHr === max12 && h.maxHrSec != null).map(h => h.maxHrSec);
+  if (max12 && ride.hrMax === max12) secs12.push(Math.round((ride.hrMaxMs || 0) / 1000));
+  const sup12 = secs12.length ? `<sup class="sup">${Math.max(...secs12)}</sup>` : '';
+  $('#max12').innerHTML = `<span style="color:${zoneColor(max12, b)}">${max12 || '–'}${sup12}</span><small> / </small><span style="color:${zoneColor(maxAll, b)}">${maxAll || '–'}</span>`;
   $('#avgHr').style.color = ride.hrMs ? zoneColor(Math.round(ride.hrSum / ride.hrMs), b) : '';
   $('#maxHr').style.color = zoneColor(ride.hrMax, b);
   $('#maxHr').textContent = ride.hrMax || '–';
@@ -446,7 +451,7 @@ function endRide() { const v = hr.value && Date.now() - hr.at < 5000; rec = v ? 
 function summarize(r) {
   return {id: r.start, start: r.start, durMs: r.activeMs, distM: r.distM,
     avgKmh: r.activeMs ? r.distM / 1000 / (r.activeMs / 3.6e6) : 0, maxKmh: r.maxKmh,
-    avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null,
+    avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null, maxHrSec: r.hrMax ? Math.round((r.hrMaxMs || 0) / 1000) : null,
     gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
 }
 
