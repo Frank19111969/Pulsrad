@@ -413,8 +413,11 @@ function render(valid) {
   $('#max12Lbl').textContent = recTs ? `Max. Puls 12 Monate / ${new Date(recTs).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric'})}` : 'Max. Puls 12 Monate / gesamt';
   const secs12 = history.filter(h => h.start >= since && h.maxHr === max12 && h.maxHrSec != null).map(h => h.maxHrSec);
   if (max12 && ride.hrMax === max12) secs12.push(Math.round((ride.hrMaxMs || 0) / 1000));
+  const secsAll = history.filter(h => h.maxHr === maxAll && h.maxHrSec != null).map(h => h.maxHrSec);
+  if (maxAll && ride.hrMax === maxAll) secsAll.push(Math.round((ride.hrMaxMs || 0) / 1000));
+  const supAll = secsAll.length ? `<sup class="sup">${Math.max(...secsAll)}</sup>` : '';
   const sup12 = secs12.length ? `<sup class="sup">${Math.max(...secs12)}</sup>` : '';
-  $('#max12').innerHTML = `<span style="color:${zoneColor(max12, b)}">${max12 || '–'}${sup12}</span><small> / </small><span style="color:${zoneColor(maxAll, b)}">${maxAll || '–'}</span>`;
+  $('#max12').innerHTML = `<span style="color:${zoneColor(max12, b)}">${max12 || '–'}${sup12}</span><small> / </small><span style="color:${zoneColor(maxAll, b)}">${maxAll || '–'}${supAll}</span>`;
   $('#avgHr').style.color = ride.hrMs ? zoneColor(Math.round(ride.hrSum / ride.hrMs), b) : '';
   $('#maxHr').style.color = zoneColor(ride.hrMax, b);
   $('#maxHr').textContent = ride.hrMax || '–';
