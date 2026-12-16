@@ -67,6 +67,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .hr-clock{font:600 clamp(44px,11vw,110px)/1 var(--num);color:var(--ink);font-variant-numeric:tabular-nums}
 .hr-elev{font:600 clamp(24px,6vw,60px)/1.1 var(--num);color:var(--ink-2);font-variant-numeric:tabular-nums;margin-top:.15em}
 .hrr{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--z2);border-radius:10px;padding:12px 14px;margin:0 0 12px;font:500 clamp(15px,3.6vw,34px)/1.4 var(--txt)}
+.hrr strong{font-weight:700;color:var(--ink)}
 .hrr b{font:700 clamp(28px,7vw,66px)/1 var(--num);display:block;margin-bottom:4px}
 .backup{margin:4px 0 14px}
 h3{font:700 clamp(22px,5.4vw,50px)/1.1 var(--num);margin:18px 0 6px}
@@ -370,8 +371,7 @@ function tick() {
     }
   }
   if (now - gps.at > 6000) gps.kmh = 0;
-  if (rec && rec.drop == null && now - rec.t0 >= 60000) { rec.drop = valid ? rec.hr0 - hr.value : NaN; if (valid) { beep(880, 0.3); vib([150]); } }
-  renderHrr();
+  hrmTick(valid, now);
   render(valid);
   tbTick(valid);
   voTick(valid);
@@ -386,7 +386,7 @@ function render(valid) {
   $('#hrVal').classList.toggle('empty', !valid);
   if (valid) {
     $('#hrZone').textContent = z > 0 ? `Zone ${z}` : 'Unter Zone 1';
-    $('#hrSub').textContent = `${Math.round((hr.value - settings.rest) / (settings.max - settings.rest) * 100)} % der Reserve`;
+    $('#hrSub').textContent = hrm ? `Erholung ab ${hrm.hr0}: −${Math.max(0, hrm.hr0 - hr.value)}` : `${Math.round((hr.value - settings.rest) / (settings.max - settings.rest) * 100)} % der Reserve`;
   } else {
     $('#hrZone').textContent = '–';
     $('#hrSub').textContent = !hr.connected ? 'Gurt nicht verbunden' : (hr.contact ? 'Warte auf Puls …' : 'Kein Hautkontakt');
@@ -428,11 +428,12 @@ function render(valid) {
 function renderBar() {
   const el = $('#barInner'); el.innerHTML = '';
   const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; el.appendChild(bt); };
-  if (ride.status === 'idle') add('Start', 'primary', startRide);
+  const addH = () => { add('Erholung messen', 'secondary', hrmToggle); el.lastChild.id = 'hrmBtn'; updHrmBtn(); };
+  if (ride.status === 'idle') { add('Start', 'primary', startRide); addH(); }
   if (ride.status === 'armed') { add('Wartet auf Losfahren … (tippen = sofort)', 'secondary', () => { audio(); goRide(); }); add('Abbrechen', 'ghost', cancelArm); }
-  if (ride.status === 'running') { add('Pause', 'secondary', pauseRide); add('Beenden', 'stop', endRide); }
+  if (ride.status === 'running') { add('Pause', 'secondary', pauseRide); addH(); add('Beenden', 'stop', endRide); }
   if (ride.status === 'paused') { add('Weiter', 'primary', resumeRide); add('Beenden', 'stop', endRide); }
-  if (ride.status === 'autopaused') { add('Auto-Pause (tippen = weiter)', 'secondary', resumeRide); add('Beenden', 'stop', endRide); }
+  if (ride.status === 'autopaused') { add('Auto-Pause (tippen = weiter)', 'secondary', resumeRide); addH(); add('Beenden', 'stop', endRide); }
 }
 function autoPause() { ride.status = 'autopaused'; ride.still = 0; ride.armHits = 0; ride.armPos = null; ride.lastPos = null; renderBar(); beep(520, 0.25); }
 function autoResume() { ride.status = 'running'; ride.still = 0; ride.lastPos = null; lastTick = Date.now(); renderBar(); beep(880, 0.2); }
@@ -448,14 +449,13 @@ function goRide() { ride.status = 'running'; ride.start = Date.now(); ride.lastP
 function cancelArm() { ride = newRide(); if (!anyActive()) unlockScreen(); renderBar(); }
 function pauseRide() { ride.status = 'paused'; ride.lastPos = null; renderBar(); }
 function resumeRide() { ride.still = 0; ride.status = 'running'; ride.lastPos = null; lastTick = Date.now(); lockScreen(); renderBar(); }
-let rec = null;
-function endRide() { const v = hr.value && Date.now() - hr.at < 5000; rec = v ? {t0: Date.now(), hr0: hr.value, drop: null} : null; ride.status = 'paused'; ride.lastPos = null; renderBar(); openSummary(summarize(ride), 'new'); }
+function endRide() { ride.status = 'paused'; ride.lastPos = null; renderBar(); openSummary(summarize(ride), 'new'); }
 
 function summarize(r) {
   return {id: r.start, start: r.start, durMs: r.activeMs, distM: r.distM,
     avgKmh: r.activeMs ? r.distM / 1000 / (r.activeMs / 3.6e6) : 0, maxKmh: r.maxKmh,
     avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null, maxHrSec: r.hrMax ? Math.round((r.hrMaxMs || 0) / 1000) : null,
-    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
+    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), hrrs: (r.hrrs || []).slice(), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
 }
 
 /* ---------- Bildschirm wach halten ---------- */
@@ -582,14 +582,48 @@ function hrrText(drop) {
   const note = drop >= 30 ? 'sehr gut' : drop >= 20 ? 'gut' : drop >= 12 ? 'normal' : 'niedrig';
   return `<b>−${drop} Schläge</b>Erholungspuls nach 60 Sekunden: ${note}. Über 20 gilt als gut, unter 12 als niedrig.`;
 }
-function renderHrr() {
-  const el = document.getElementById('hrrBox'); if (!el) return;
-  if (!rec) { el.innerHTML = 'Erholungspuls: kein Puls beim Beenden, daher keine Messung.'; return; }
-  if (rec.drop == null) {
-    const left = Math.max(0, 60 - Math.floor((Date.now() - rec.t0) / 1000));
-    el.innerHTML = `<b>${left} s</b>Erholungspuls wird gemessen (Start bei ${rec.hr0}). Locker ausrollen oder stehen bleiben, nicht sprechen.`;
-  } else if (!Number.isFinite(rec.drop)) el.innerHTML = 'Erholungspuls: nach 60 Sekunden kam kein Puls an.';
-  else el.innerHTML = hrrText(rec.drop);
+const hrrNote = d => d >= 30 ? 'sehr gut' : d >= 20 ? 'gut' : d >= 12 ? 'normal' : 'niedrig';
+function hrrList(s) {
+  const list = s.hrrs && s.hrrs.length ? s.hrrs : s.hrr != null ? [{drop: s.hrr}] : [];
+  if (!list.length) return '';
+  return `<div class="hrr"><b>Erholungspuls</b>${list.map(m => `${m.at != null ? `nach ${fmtTime(m.at)}: ` : ''}${m.hr0 ? `von ${m.hr0} ` : ''}<strong>−${m.drop}</strong> in 60 s (${hrrNote(m.drop)})`).join('<br>')}<br><span class="muted">Über 20 gilt als gut, unter 12 als niedrig.</span></div>`;
+}
+
+/* ---------- Erholungspuls per Button ---------- */
+let hrm = null; // {t0, hr0} während der Messung
+let hrmShow = null; // {text, until} Ergebnis kurz auf dem Button
+function hrmToggle() {
+  audio();
+  if (hrm) { hrm = null; toast('Erholungsmessung abgebrochen'); updHrmBtn(); return; }
+  if (!(hr.value && Date.now() - hr.at < 5000)) { toast('Kein Puls – Gurt verbunden?'); return; }
+  hrm = {t0: Date.now(), hr0: hr.value}; hrmShow = null;
+  beep(1046, 0.3); vib([150]);
+  toast(`Erholung: Start bei ${hr.value}. Locker weiterrollen.`);
+  updHrmBtn();
+}
+function hrmTick(valid, now) {
+  if (hrm) {
+    const sec = Math.floor((now - hrm.t0) / 1000);
+    if (sec >= 57 && sec <= 59 && hrm.lb !== sec) { hrm.lb = sec; beep(520, 0.12); }
+    if (now - hrm.t0 >= 60000) {
+      if (valid) {
+        const drop = hrm.hr0 - hr.value, m = {at: ride.status !== 'idle' ? ride.activeMs : null, hr0: hrm.hr0, drop};
+        if (ride.status !== 'idle') (ride.hrrs = ride.hrrs || []).push(m);
+        beep(880, 0.5); vib([300]);
+        toast(`Erholungspuls −${drop} in 60 s (${hrrNote(drop)})`);
+        hrmShow = {text: `−${drop} (${hrrNote(drop)})`, until: now + 20000};
+      } else toast('Erholung: nach 60 s kam kein Puls an');
+      hrm = null;
+    }
+  }
+  updHrmBtn();
+}
+function updHrmBtn() {
+  const bt = document.getElementById('hrmBtn'); if (!bt) return;
+  if (hrm) bt.textContent = `Erholung ${Math.max(0, 60 - Math.floor((Date.now() - hrm.t0) / 1000))} s`;
+  else if (hrmShow && Date.now() < hrmShow.until) bt.textContent = hrmShow.text;
+  else bt.textContent = 'Erholung messen';
+  bt.classList.toggle('primary', !!hrm); bt.classList.toggle('secondary', !hrm);
 }
 const fmtDate = ts => new Date(ts).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
 function chartSvg(s) {
@@ -612,7 +646,7 @@ function openSummary(s, mode) {
   body.innerHTML = `
     <h2>${mode === 'new' ? 'Fahrt beendet' : 'Fahrt'}</h2>
     <p class="muted" style="margin:0 0 10px">${fmtDate(s.start)}${s.gainM != null ? `, ↑ ${s.gainM} Hm` : ''}</p>
-    ${mode === 'new' ? '<div class="hrr" id="hrrBox"></div>' : s.hrr != null ? `<div class="hrr">${hrrText(s.hrr)}</div>` : ''}
+    ${hrrList(s)}
     <div class="grid">
       <div class="cell"><div class="v">${fmtTime(s.durMs)}</div><div class="label">Dauer</div></div>
       <div class="cell"><div class="v">${nf(s.distM / 1000, 2)}<small>km</small></div><div class="label">Distanz</div></div>
@@ -631,14 +665,12 @@ function openSummary(s, mode) {
   const add = (txt, cls, fn) => { const bt = document.createElement('button'); bt.className = 'btn ' + cls; bt.type = 'button'; bt.textContent = txt; bt.onclick = fn; bar.appendChild(bt); };
   const dlg = $('#sumDlg');
   if (mode === 'new') {
-    add('Weiterfahren', 'secondary', () => { rec = null; dlg.close(); resumeRide(); });
+    add('Weiterfahren', 'secondary', () => { dlg.close(); resumeRide(); });
     add('Verwerfen', 'ghost', function () {
       if (!armed('discard')) { this.textContent = 'Wirklich?'; setTimeout(() => { this.textContent = 'Verwerfen'; }, 3000); return; }
-      rec = null; dlg.close(); finishRide();
+      dlg.close(); finishRide();
     });
     add('Speichern', 'primary', function () {
-      if (rec && rec.drop == null && !armed('saveEarly')) { this.textContent = 'Erholung läuft – trotzdem?'; setTimeout(() => { this.textContent = 'Speichern'; }, 3000); return; }
-      s.hrr = rec && Number.isFinite(rec.drop) ? rec.drop : null; rec = null;
       history.unshift(s);
       if (!store.set('pulsrad.history', history)) toast('Speichern fehlgeschlagen'); else toast('Fahrt gespeichert');
       dlg.close(); finishRide(); renderHistory();
@@ -653,7 +685,6 @@ function openSummary(s, mode) {
   }
   body.scrollTop = 0;
   dlg.showModal();
-  renderHrr();
 }
 function finishRide() { ride = newRide(); if (!anyActive()) unlockScreen(); renderBar(); }
 
