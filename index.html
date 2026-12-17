@@ -86,6 +86,15 @@ h3{font:700 clamp(22px,5.4vw,50px)/1.1 var(--num);margin:18px 0 6px}
 .per-z span i{display:block;font:600 clamp(11px,2.7vw,26px) var(--txt);font-style:normal;color:var(--zc)}
 .backup p{margin:8px 0 0}
 .sup{font:600 .42em/1 var(--num);vertical-align:super;margin-left:2px;opacity:.85}
+.a1-g{color:var(--z3)}.a1-y{color:var(--z4)}.a1-r{color:var(--z5)}
+.loadbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 4px;font:500 clamp(14px,3.4vw,32px)/1.4 var(--txt)}
+.loadbox .big{font:700 clamp(28px,7vw,66px)/1 var(--num);font-variant-numeric:tabular-nums}
+.loadbox .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.dist{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:8px;background:var(--surface-2)}
+.dist i{display:block;height:100%}
+.dist-l{display:flex;justify-content:space-between;font:500 clamp(13px,3.2vw,30px) var(--txt);color:var(--ink-2);margin-top:3px}
+.info{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px;font:500 clamp(15px,3.6vw,34px)/1.45 var(--txt)}
+.info strong{font-weight:700}
 .hr-sub{font:500 clamp(14px,3.4vw,32px)/1.35 var(--txt);color:var(--ink-2);margin-top:4px}
 
 .dauer{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:6px 0 4px}
@@ -192,7 +201,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <div class="hr-side">
         <div class="hr-clock" id="clock">--:--</div>
         <div class="hr-elev" id="alt">– m ü. NN</div>
-        <div class="hr-elev" id="elev">↑ 0 Hm</div>
+        <div class="hr-elev" id="elev">α1 –</div>
         <div class="hr-zone" id="hrZone" hidden>–</div>
         <div class="hr-sub" id="hrSub">Gurt nicht verbunden</div>
       </div>
@@ -270,6 +279,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <input type="file" id="fileImport" accept="application/json,.json" hidden>
       <p class="label" id="lastBackup"></p>
     </div>
+    <h3>Belastung</h3>
+    <div id="loadBox"></div>
     <h3>Auswertung</h3>
     <div class="seg" id="perSeg">
       <button type="button" data-p="week">Woche</button>
@@ -365,6 +376,10 @@ function tick() {
       if (hr.value > ride.hrMax) { ride.hrMax = hr.value; ride.hrMaxMs = 0; }
       if (hr.value === ride.hrMax) ride.hrMaxMs = (ride.hrMaxMs || 0) + dt;
     }
+    if (dfa.a1 != null && now - dfa.at < 20000) {
+      const am = ride.a1Ms || (ride.a1Ms = [0, 0, 0]);
+      am[dfa.a1 >= 0.75 ? 0 : dfa.a1 >= 0.5 ? 1 : 2] += dt;
+    }
     if (ride.activeMs - ride.lastSample >= 5000) {
       ride.lastSample = ride.activeMs;
       ride.samples.push([Math.round(ride.activeMs / 1000), valid ? hr.value : null]);
@@ -393,7 +408,9 @@ function render(valid) {
   }
   { const d = new Date(); $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   $('#alt').textContent = gps.alt != null && Date.now() - gps.altAt < 30000 ? `${Math.round(gps.alt - GEOID)} m ü. NN` : '– m ü. NN';
-  $('#elev').textContent = `↑ ${Math.round(ride.gainM)} Hm`;
+  { const ok = dfa.a1 != null && Date.now() - dfa.at < 20000, el = $('#elev');
+    el.textContent = ok ? `α1 ${nf(dfa.a1, 2)}` : 'α1 –';
+    el.className = 'hr-elev' + (ok ? (dfa.a1 >= 0.75 ? ' a1-g' : dfa.a1 >= 0.5 ? ' a1-y' : ' a1-r') : ''); }
   $('#time').textContent = ride.status === 'armed' ? 'Bereit' : fmtTime(ride.activeMs);
   $('#time').style.opacity = ride.status === 'autopaused' || ride.status === 'paused' ? '.45' : '';
   $('#dist').innerHTML = `${nf(ride.distM / 1000, 2)}<small>km</small>`;
@@ -455,7 +472,7 @@ function summarize(r) {
   return {id: r.start, start: r.start, durMs: r.activeMs, distM: r.distM,
     avgKmh: r.activeMs ? r.distM / 1000 / (r.activeMs / 3.6e6) : 0, maxKmh: r.maxKmh,
     avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null, maxHrSec: r.hrMax ? Math.round((r.hrMaxMs || 0) / 1000) : null,
-    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), hrrs: (r.hrrs || []).slice(), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
+    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), hrrs: (r.hrrs || []).slice(), a1Ms: (r.a1Ms || [0, 0, 0]).slice(), aerThr: aerobicThreshold(r.dfaPts), dfaN: (r.dfaPts || []).length, beats: r.beats || 0, irr: r.irr || 0, samples: r.samples.slice(), rest: settings.rest, max: settings.max};
 }
 
 /* ---------- Bildschirm wach halten ---------- */
@@ -519,6 +536,83 @@ function onHr(ev) {
   const v = (f & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
   hr.contact = !(f & 4) || !!(f & 2);
   if (v > 0 && hr.contact) { hr.value = v; hr.at = Date.now(); }
+  let i = (f & 1) ? 3 : 2;
+  if (f & 8) i += 2;
+  if ((f & 16) && hr.contact) for (; i + 1 < dv.byteLength; i += 2) pushRR(dv.getUint16(i, true) / 1024 * 1000);
+}
+
+/* ---------- RR-Analyse: DFA-α1 und Unregelmäßigkeiten ---------- */
+const rrBuf = []; // {t, rr}
+const dfa = {a1: null, at: 0, hr: null, lastCalc: 0};
+const median = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+let irrSkip = false;
+function pushRR(rr) {
+  const now = Date.now();
+  if (rr < 300 || rr > 2000) { if (ride.status === 'running') ride.rrBad = (ride.rrBad || 0) + 1; return; }
+  const recent = rrBuf.slice(-7).map(x => x.rr);
+  if (ride.status === 'running') {
+    ride.beats = (ride.beats || 0) + 1;
+    if (recent.length >= 5) {
+      const m = median(recent), dev = Math.abs(rr - m) / m;
+      if (irrSkip) irrSkip = false;
+      else if (dev > 0.25) { ride.irr = (ride.irr || 0) + 1; irrSkip = true; }
+    }
+  }
+  rrBuf.push({t: now, rr});
+  while (rrBuf.length && rrBuf[0].t < now - 180000) rrBuf.shift();
+  if (now - dfa.lastCalc >= 5000) { dfa.lastCalc = now; calcDfa(now); }
+}
+function dfaAlpha1(x) {
+  const N = x.length, mean = x.reduce((a, b) => a + b, 0) / N;
+  const y = new Float64Array(N); let c = 0;
+  for (let i = 0; i < N; i++) { c += x[i] - mean; y[i] = c; }
+  const lx = [], ly = [];
+  for (let n = 4; n <= 16; n++) {
+    const boxes = Math.floor(N / n); if (boxes < 2) continue;
+    let sum = 0;
+    const xm = (n - 1) / 2; let sxx = 0; for (let k = 0; k < n; k++) sxx += (k - xm) ** 2;
+    for (let bI = 0; bI < boxes; bI++) {
+      const o = bI * n; let ym = 0;
+      for (let k = 0; k < n; k++) ym += y[o + k]; ym /= n;
+      let sxy = 0; for (let k = 0; k < n; k++) sxy += (k - xm) * (y[o + k] - ym);
+      const sl = sxy / sxx;
+      for (let k = 0; k < n; k++) { const e = y[o + k] - (ym + sl * (k - xm)); sum += e * e; }
+    }
+    const F = Math.sqrt(sum / (boxes * n));
+    if (F > 0) { lx.push(Math.log(n)); ly.push(Math.log(F)); }
+  }
+  if (lx.length < 5) return null;
+  const mx = lx.reduce((a, b) => a + b, 0) / lx.length, my = ly.reduce((a, b) => a + b, 0) / ly.length;
+  let num = 0, den = 0; lx.forEach((v, i) => { num += (v - mx) * (ly[i] - my); den += (v - mx) ** 2; });
+  return num / den;
+}
+function calcDfa(now) {
+  const win = rrBuf.filter(x => x.t >= now - 120000).map(x => x.rr);
+  if (win.length < 80) { dfa.a1 = null; return; }
+  const clean = [];
+  for (let i = 0; i < win.length; i++) {
+    const loc = win.slice(Math.max(0, i - 4), i + 5);
+    const m = median(loc);
+    if (Math.abs(win[i] - m) / m <= 0.2) clean.push(win[i]);
+  }
+  if ((win.length - clean.length) / win.length > 0.05) { dfa.a1 = null; return; }
+  const a1 = dfaAlpha1(clean);
+  if (a1 == null || !isFinite(a1)) { dfa.a1 = null; return; }
+  dfa.a1 = a1; dfa.at = now; dfa.hr = Math.round(60000 / (clean.reduce((a, b) => a + b, 0) / clean.length));
+  if (ride.status === 'running') (ride.dfaPts = ride.dfaPts || []).push([dfa.hr, Math.round(a1 * 1000) / 1000]);
+}
+function aerobicThreshold(pts) {
+  const p = (pts || []).filter(([h, a]) => a >= 0.3 && a <= 1.3);
+  if (p.length < 20) return null;
+  const hs = p.map(x => x[0]);
+  if (Math.max(...hs) - Math.min(...hs) < 15) return null;
+  const mx = hs.reduce((a, b) => a + b, 0) / p.length, my = p.reduce((a, x) => a + x[1], 0) / p.length;
+  let num = 0, den = 0, syy = 0; p.forEach(([h, a]) => { num += (h - mx) * (a - my); den += (h - mx) ** 2; syy += (a - my) ** 2; });
+  const m = num / den, r2 = num * num / (den * syy);
+  if (!(m < 0) || r2 < 0.3) return null;
+  const thr = mx + (0.75 - my) / m;
+  if (thr < Math.min(...hs) - 5 || thr > Math.max(...hs) + 5) return null;
+  return Math.round(thr);
 }
 
 async function onDisconnect() {
@@ -581,6 +675,50 @@ else setChip('#gpsChip', 'Kein GPS', 'bad');
 function hrrText(drop) {
   const note = drop >= 30 ? 'sehr gut' : drop >= 20 ? 'gut' : drop >= 12 ? 'normal' : 'niedrig';
   return `<b>−${drop} Schläge</b>Erholungspuls nach 60 Sekunden: ${note}. Über 20 gilt als gut, unter 12 als niedrig.`;
+}
+const trimpOf = h => Math.round([1, 2, 3, 4, 5].reduce((a, z) => a + z * ((h.zoneMs || [])[z] || 0) / 60000, 0));
+function distOf(z) {
+  const tot = z.reduce((a, b) => a + (b || 0), 0); if (!tot) return null;
+  const low = ((z[0] || 0) + (z[1] || 0) + (z[2] || 0)) / tot, mid = (z[3] || 0) / tot, high = ((z[4] || 0) + (z[5] || 0)) / tot;
+  return {low, mid, high};
+}
+function distHtml(z) {
+  const d = distOf(z); if (!d) return '';
+  const pc = x => Math.round(x * 100);
+  return `<div class="dist"><i style="width:${pc(d.low)}%;background:var(--z2)"></i><i style="width:${pc(d.mid)}%;background:var(--z3)"></i><i style="width:${pc(d.high)}%;background:var(--z5)"></i></div>
+    <div class="dist-l"><span>locker ${pc(d.low)} %</span><span>mittel ${pc(d.mid)} %</span><span>hart ${pc(d.high)} %</span></div>`;
+}
+function loadBox() {
+  const now = Date.now(), sum = days => history.filter(h => h.start >= now - days * 864e5).reduce((a, h) => a + trimpOf(h), 0);
+  const acute = sum(7), chronic = sum(28) / 4;
+  const oldest = history.length ? Math.min(...history.map(h => h.start)) : now;
+  const enough = now - oldest >= 21 * 864e5;
+  const ratio = enough && chronic > 0 ? acute / chronic : null;
+  const col = ratio == null ? '' : ratio > 1.5 ? 'var(--z5)' : ratio > 1.3 ? 'var(--z4)' : ratio >= 0.8 ? 'var(--z3)' : 'var(--z2)';
+  const txt = ratio == null ? 'Vergleich erst nach 3–4 Wochen mit Fahrten möglich.' : ratio > 1.5 ? 'Deutlich mehr als gewohnt – Überlastungsrisiko.' : ratio > 1.3 ? 'Mehr als gewohnt – im Auge behalten.' : ratio >= 0.8 ? 'Im grünen Bereich.' : 'Weniger als gewohnt.';
+  const thrs = history.filter(h => h.aerThr).slice(0, 5).map(h => h.aerThr);
+  const thr = thrs.length ? median(thrs) : null;
+  return `<div class="loadbox">
+    <div class="row"><span>Belastung letzte 7 Tage</span><span class="big">${acute}</span></div>
+    <div class="row"><span>Ø pro Woche (4 Wochen)</span><span class="big">${Math.round(chronic)}</span></div>
+    <div class="row"><span>Verhältnis</span><span class="big" style="color:${col}">${ratio == null ? '–' : nf(ratio, 2)}</span></div>
+    <div class="muted">${txt} Gut: 0,8–1,3.</div>
+    ${thr ? `<div class="row" style="margin-top:8px"><span>Aerobe Schwelle (DFA-α1, letzte ${thrs.length} Messungen)</span><span class="big" style="color:var(--z3)">${Math.round(thr)}</span></div>` : ''}
+  </div>`;
+}
+function rideInfo(s) {
+  const parts = [];
+  parts.push(`Belastung (TRIMP): <strong>${trimpOf(s)}</strong>`);
+  if (s.a1Ms && s.a1Ms.some(x => x)) {
+    const [g, y, rr] = s.a1Ms.map(x => Math.round(x / 60000));
+    parts.push(`DFA-α1: <span class="a1-g">${g} min</span> unter, <span class="a1-y">${y} min</span> zwischen, <span class="a1-r">${rr} min</span> über den Schwellen`);
+    parts.push(s.aerThr ? `Aerobe Schwelle heute: <strong class="a1-g">≈ ${s.aerThr}</strong>` : 'Aerobe Schwelle: zu wenig gleichmäßige Abschnitte für eine Schätzung');
+  }
+  if (s.beats) {
+    const pc = s.irr / s.beats * 100;
+    parts.push(`Unregelmäßige Schläge: <strong>${s.irr}</strong> von ${s.beats} (${nf(pc, 1)} %)` + (pc >= 1 ? '<br><span class="muted">Auffällig viele. Kann am Gurtsitz liegen (anfeuchten, enger stellen). Tritt das öfter auf, ärztlich abklären lassen.</span>' : ''));
+  }
+  return `<div class="info">${parts.join('<br>')}${distHtml(s.zoneMs || [])}</div>`;
 }
 const hrrNote = d => d >= 30 ? 'sehr gut' : d >= 20 ? 'gut' : d >= 12 ? 'normal' : 'niedrig';
 function hrrList(s) {
@@ -647,6 +785,7 @@ function openSummary(s, mode) {
     <h2>${mode === 'new' ? 'Fahrt beendet' : 'Fahrt'}</h2>
     <p class="muted" style="margin:0 0 10px">${fmtDate(s.start)}${s.gainM != null ? `, ↑ ${s.gainM} Hm` : ''}</p>
     ${hrrList(s)}
+    ${rideInfo(s)}
     <div class="grid">
       <div class="cell"><div class="v">${fmtTime(s.durMs)}</div><div class="label">Dauer</div></div>
       <div class="cell"><div class="v">${nf(s.distM / 1000, 2)}<small>km</small></div><div class="label">Distanz</div></div>
@@ -717,7 +856,7 @@ function renderPeriods() {
   history.forEach(h => {
     const {k, name, sub} = perKey(h.start);
     const g = groups.get(k) || {k, name, sub, n: 0, distM: 0, durMs: 0, z: [0, 0, 0, 0, 0, 0]};
-    g.n++; g.distM += h.distM || 0; g.durMs += h.durMs || 0;
+    g.n++; g.distM += h.distM || 0; g.durMs += h.durMs || 0; g.trimp = (g.trimp || 0) + trimpOf(h);
     (h.zoneMs || []).forEach((v, i) => { g.z[i] += v || 0; });
     groups.set(k, g);
   });
@@ -726,6 +865,8 @@ function renderPeriods() {
       <div class="per-head"><span class="per-name">${g.name}</span><span class="per-km">${nf(g.distM / 1000, 1)}<small>km</small></span></div>
       <div class="per-sub"><span>${g.sub ? g.sub + ', ' : ''}${g.n} ${g.n === 1 ? 'Fahrt' : 'Fahrten'}</span><span class="per-h">${fmtHM(g.durMs)}<small>h</small></span></div>
       <div class="per-z">${[1, 2, 3, 4, 5].map(z => `<span style="--zc:var(--z${z})"><i>Zone ${z}</i>${Math.round(g.z[z] / 60000)}</span>`).join('')}</div>
+      <div class="per-sub" style="margin-top:6px"><span>Belastung (TRIMP)</span><span class="per-h">${g.trimp}</span></div>
+      ${distHtml(g.z)}
     </div>`).join('');
 }
 document.querySelectorAll('#perSeg button').forEach(b => b.onclick = () => { perMode = b.dataset.p; store.set('pulsrad.perMode', perMode); renderPeriods(); });
@@ -733,11 +874,12 @@ document.querySelectorAll('#perSeg button').forEach(b => b.onclick = () => { per
 function renderHistory() {
   renderBackupInfo();
   renderPeriods();
+  $('#loadBox').innerHTML = history.length ? loadBox() : '<p class="muted">Noch keine Fahrten gespeichert.</p>';
   const el = $('#list'); el.innerHTML = '';
   if (!history.length) { el.innerHTML = '<p class="muted">Noch keine Fahrten. Starte unter „Fahrt“ deine erste Aufzeichnung.</p>'; return; }
   history.forEach(s => {
     const bt = document.createElement('button'); bt.className = 'item'; bt.type = 'button';
-    bt.innerHTML = `<span class="d">${fmtDate(s.start)}</span><span class="k">${nf(s.distM / 1000, 1)}<small> km</small></span><span class="s">${fmtTime(s.durMs)} h, Ø ${nf(s.avgKmh, 1)} km/h, Ø Puls <b style="color:${zoneColor(s.avgHr, bounds(s.rest, s.max))}">${s.avgHr ?? '–'}</b></span>`;
+    bt.innerHTML = `<span class="d">${fmtDate(s.start)}</span><span class="k">${nf(s.distM / 1000, 1)}<small> km</small></span><span class="s">${fmtTime(s.durMs)} h, Ø ${nf(s.avgKmh, 1)} km/h, Ø Puls <b style="color:${zoneColor(s.avgHr, bounds(s.rest, s.max))}">${s.avgHr ?? '–'}</b>, TRIMP ${trimpOf(s)}${s.aerThr ? `, Schwelle ${s.aerThr}` : ''}</span>`;
     bt.onclick = () => openSummary(s, 'history');
     el.appendChild(bt);
   });
