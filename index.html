@@ -87,6 +87,8 @@ h3{font:700 clamp(22px,5.4vw,50px)/1.1 var(--num);margin:18px 0 6px}
 .backup p{margin:8px 0 0}
 .sup{font:600 .42em/1 var(--num);vertical-align:super;margin-left:2px;opacity:.85}
 .a1-g{color:var(--z3)}.a1-y{color:var(--z4)}.a1-r{color:var(--z5)}
+:root{--irr-art:var(--z1);--irr-unk:var(--z4);--irr-chg:var(--z2);--irr-ext:var(--z5)}
+.irr-art{color:var(--irr-art)}.irr-unk{color:var(--irr-unk)}.irr-chg{color:var(--irr-chg)}.irr-ext{color:var(--irr-ext)}
 .loadbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:6px 0 4px;font:500 clamp(14px,3.4vw,32px)/1.4 var(--txt)}
 .loadbox .big{font:700 clamp(28px,7vw,66px)/1 var(--num);font-variant-numeric:tabular-nums}
 .loadbox .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
@@ -173,6 +175,9 @@ dialog{width:100%;max-width:none;height:100%;max-height:100%;margin:0 auto;paddi
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .sum{height:100%;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(110px + env(safe-area-inset-bottom,0px))}
 .chart{width:100%;height:150px;display:block;margin:12px 0 4px;border-radius:8px;background:var(--surface)}
+.ecgbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0 12px;font:500 15px/1.4 var(--txt)}
+.ecg-h{margin-top:10px}
+.ecg{width:100%;height:auto;display:block;margin-top:4px;font-family:var(--num)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 15px var(--txt);padding:11px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
 [hidden]{display:none !important}
@@ -472,7 +477,7 @@ function summarize(r) {
   return {id: r.start, start: r.start, durMs: r.activeMs, distM: r.distM,
     avgKmh: r.activeMs ? r.distM / 1000 / (r.activeMs / 3.6e6) : 0, maxKmh: r.maxKmh,
     avgHr: r.hrMs ? Math.round(r.hrSum / r.hrMs) : null, maxHr: r.hrMax || null, maxHrSec: r.hrMax ? Math.round((r.hrMaxMs || 0) / 1000) : null,
-    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), hrrs: (r.hrrs || []).slice(), a1Ms: (r.a1Ms || [0, 0, 0]).slice(), aerThr: aerobicThreshold(r.dfaPts), dfaN: (r.dfaPts || []).length, beats: r.beats || 0, irr: r.irr || 0, samples: r.samples.slice(), rest: settings.rest, max: settings.max};
+    gainM: Math.round(r.gainM || 0), zoneMs: r.zoneMs.slice(), hrrs: (r.hrrs || []).slice(), a1Ms: (r.a1Ms || [0, 0, 0]).slice(), aerThr: aerobicThreshold(r.dfaPts), dfaN: (r.dfaPts || []).length, beats: r.beats || 0, irr: r.irr || 0, irrK: r.irrK ? Object.assign({}, r.irrK) : null, irrEv: (r.irrEv || []).slice(), irrEcg: r.irrEcg || 0, ecg: (r.ecg || []).map(x => Object.assign({}, x)), samples: r.samples.slice(), rest: settings.rest, max: settings.max};
 }
 
 /* ---------- Bildschirm wach halten ---------- */
@@ -487,7 +492,7 @@ let device = null, manualDisconnect = false;
 function setChip(id, text, state) { const c = $(id); c.className = 'chip ' + (state || ''); c.querySelector('.txt').textContent = text; }
 function updateHrChip() {
   const b = hr.battery;
-  setChip('#hrChip', b != null ? `Gurt · Akku ${b} %` : 'Gurt verbunden', b != null && b <= 10 ? 'bad' : b != null && b <= 20 ? 'warn' : 'ok');
+  setChip('#hrChip', (b != null ? `Gurt · Akku ${b} %` : 'Gurt verbunden') + (ecg.on ? ' · EKG' : ''), b != null && b <= 10 ? 'bad' : b != null && b <= 20 ? 'warn' : 'ok');
   $('#hrChip').title = 'Akku des Gurts';
   if (b != null && b <= 20 && !hr.lowWarned) { hr.lowWarned = true; toast(`Gurt-Akku nur noch ${b} %. Batterie bald tauschen (CR2025).`); }
 }
@@ -504,7 +509,7 @@ $('#hrChip').onclick = async () => {
   }
   try {
     setChip('#hrChip', 'Verbinde …', 'warn');
-    device = await navigator.bluetooth.requestDevice({filters: [{services: ['heart_rate']}], optionalServices: ['battery_service']});
+    device = await navigator.bluetooth.requestDevice({filters: [{services: ['heart_rate']}], optionalServices: ['battery_service', PMD_SVC]});
     device.addEventListener('gattserverdisconnected', onDisconnect);
     await setupGatt();
   } catch (e) {
@@ -528,6 +533,7 @@ async function setupGatt() {
     hr.battery = (await bc.readValue()).getUint8(0);
     try { bc.addEventListener('characteristicvaluechanged', e => { hr.battery = e.target.value.getUint8(0); updateHrChip(); }); await bc.startNotifications(); } catch (e) {}
   } catch (e) {}
+  await startEcg(server);
   updateHrChip();
 }
 
@@ -545,17 +551,52 @@ function onHr(ev) {
 const rrBuf = []; // {t, rr}
 const dfa = {a1: null, at: 0, hr: null, lastCalc: 0};
 const median = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
-let irrSkip = false;
+/* Unregelmäßige Schläge einordnen. Ein auffälliger Abstand wird erst bewertet,
+   wenn die zwei folgenden Abstände da sind:
+   art = Messfehler (verpasster oder doppelt gezählter Schlag)
+   ext = mögliche Extraschlag-Form (zu früh + Pause, zusammen ≈ 2 normale Abstände)
+   chg = Pulswechsel (neues Niveau hält an oder Puls ändert sich gerade schnell)
+   unk = unklar */
+let irrPend = null;
+const IRR_KEYS = ['art', 'ext', 'chg', 'unk'];
+function hrTrend() { // Pulsänderung in bpm: letzte 8 Schläge gegen Schläge von vor ca. 10–20 s
+  if (rrBuf.length < 30) return 0;
+  const a = median(rrBuf.slice(-8).map(x => x.rr)), b = median(rrBuf.slice(-30, -20).map(x => x.rr));
+  return 60000 / a - 60000 / b;
+}
+function classifyIrr(p) {
+  const r = p.rr / p.m, n1 = p.next[0] / p.m, n2 = p.next[1] / p.m;
+  if (r >= 1.7 && r <= 2.3 && Math.abs(n1 - 1) < 0.2) return 'art';      // ein Schlag fehlt → doppelter Abstand
+  if (r < 0.8) {
+    const s = r + n1;
+    if (s >= 0.8 && s <= 1.2) return 'art';                                // zwei kurze = ein normaler → doppelt gezählt
+    if (n1 > 1.05 && s >= 1.6 && s <= 2.25 && Math.abs(n2 - 1) < 0.2) return 'ext'; // zu früh, dann Pause, dann normal
+  }
+  if (Math.abs(n1 - r) < 0.12 && Math.abs(n2 - r) < 0.12) return 'chg';    // neues Niveau hält an
+  if (Math.abs(p.trend) >= 10) return 'chg';
+  return 'unk';
+}
 function pushRR(rr) {
   const now = Date.now();
-  if (rr < 300 || rr > 2000) { if (ride.status === 'running') ride.rrBad = (ride.rrBad || 0) + 1; return; }
+  if (rr < 150 || rr > 2000) { if (ride.status === 'running') ride.rrBad = (ride.rrBad || 0) + 1; return; }
   const recent = rrBuf.slice(-7).map(x => x.rr);
-  if (ride.status === 'running') {
+  if (ride.status !== 'running') irrPend = null;
+  else {
     ride.beats = (ride.beats || 0) + 1;
-    if (recent.length >= 5) {
+    if (irrPend) {
+      irrPend.next.push(rr);
+      if (irrPend.next.length >= 2) {
+        const k = classifyIrr(irrPend), c = ride.irrK || (ride.irrK = {art: 0, ext: 0, chg: 0, unk: 0});
+        c[k]++;
+        const ev = ride.irrEv || (ride.irrEv = []);
+        const e = [irrPend.sec, k];
+        if (ev.length < 600) ev.push(e);
+        if (ecgLive()) ecgCapture(ride, e, k);
+        irrPend = null;
+      }
+    } else if (recent.length >= 5) {
       const m = median(recent), dev = Math.abs(rr - m) / m;
-      if (irrSkip) irrSkip = false;
-      else if (dev > 0.25) { ride.irr = (ride.irr || 0) + 1; irrSkip = true; }
+      if (dev > 0.25) { ride.irr = (ride.irr || 0) + 1; irrPend = {rr, m, sec: Math.round(ride.activeMs / 1000), trend: hrTrend(), next: []}; }
     }
   }
   rrBuf.push({t: now, rr});
@@ -589,13 +630,14 @@ function dfaAlpha1(x) {
 function calcDfa(now) {
   const win = rrBuf.filter(x => x.t >= now - 120000).map(x => x.rr);
   if (win.length < 80) { dfa.a1 = null; return; }
-  const clean = [];
+  // Ausreißer durch den örtlichen Median ersetzen statt löschen: Löschen reißt Lücken
+  // in die Reihe und drückt α1 künstlich nach unten (wirkt dann härter, als es war).
+  const clean = []; let bad = 0;
   for (let i = 0; i < win.length; i++) {
-    const loc = win.slice(Math.max(0, i - 4), i + 5);
-    const m = median(loc);
-    if (Math.abs(win[i] - m) / m <= 0.2) clean.push(win[i]);
+    const m = median(win.slice(Math.max(0, i - 4), i + 5));
+    if (Math.abs(win[i] - m) / m <= 0.2) clean.push(win[i]); else { clean.push(m); bad++; }
   }
-  if ((win.length - clean.length) / win.length > 0.05) { dfa.a1 = null; return; }
+  if (bad / win.length > 0.03) { dfa.a1 = null; return; } // über 3 % Ausreißer: Fenster nicht auswerten
   const a1 = dfaAlpha1(clean);
   if (a1 == null || !isFinite(a1)) { dfa.a1 = null; return; }
   dfa.a1 = a1; dfa.at = now; dfa.hr = Math.round(60000 / (clean.reduce((a, b) => a + b, 0) / clean.length));
@@ -615,8 +657,89 @@ function aerobicThreshold(pts) {
   return Math.round(thr);
 }
 
+/* ---------- Roh-EKG des H10 (Polar-Messdatenkanal, 130 Hz, µV) ---------- */
+const PMD_SVC = 'fb005c80-02e7-f387-1cad-8acd2d8df0c8';
+const PMD_CP = 'fb005c81-02e7-f387-1cad-8acd2d8df0c8', PMD_DATA = 'fb005c82-02e7-f387-1cad-8acd2d8df0c8';
+const ECG_HZ = 130, ECG_SNAP_S = 6, ECG_SNAPS_MAX = 8, ECG_KEEP_RIDES = 10;
+const ecg = {on: false, at: 0, n: 0, buf: new Float32Array(ECG_HZ * 20)}; // Ringpuffer der letzten 20 s
+const ecgLive = () => ecg.on && Date.now() - ecg.at < 3000;
+function onEcg(ev) {
+  const dv = ev.target.value;
+  if (dv.byteLength < 13 || dv.getUint8(0) !== 0 || (dv.getUint8(9) & 0x7f) !== 0) return; // nur EKG, Rahmentyp 0
+  for (let i = 10; i + 2 < dv.byteLength; i += 3) {
+    let v = dv.getUint8(i) | (dv.getUint8(i + 1) << 8) | (dv.getUint8(i + 2) << 16);
+    if (v & 0x800000) v -= 0x1000000;
+    ecg.buf[ecg.n % ecg.buf.length] = v; ecg.n++;
+  }
+  ecg.at = Date.now();
+}
+function ecgLast(sec) {
+  const k = Math.min(Math.round(sec * ECG_HZ), ecg.n, ecg.buf.length), out = new Array(k);
+  for (let i = 0; i < k; i++) out[i] = Math.round(ecg.buf[(ecg.n - k + i) % ecg.buf.length]);
+  return out;
+}
+async function startEcg(server) {
+  ecg.on = false;
+  try {
+    const s = await server.getPrimaryService(PMD_SVC);
+    const cp = await s.getCharacteristic(PMD_CP), data = await s.getCharacteristic(PMD_DATA);
+    cp.addEventListener('characteristicvaluechanged', e => { // Antwort auf den Startbefehl
+      const v = e.target.value;
+      if (v.byteLength >= 4 && v.getUint8(0) === 0xF0 && v.getUint8(1) === 0x02) { ecg.on = v.getUint8(3) === 0; updateHrChip(); }
+    });
+    await cp.startNotifications();
+    data.addEventListener('characteristicvaluechanged', onEcg);
+    await data.startNotifications();
+    // Start EKG: Typ 0, Abtastrate 130 Hz, Auflösung 14 Bit
+    await cp.writeValueWithResponse(new Uint8Array([0x02, 0x00, 0x00, 0x01, 0x82, 0x00, 0x01, 0x01, 0x0E, 0x00]));
+    ecg.on = true;
+  } catch (e) { ecg.on = false; }
+}
+// R-Zacken finden (vereinfachtes Pan-Tompkins): Steilheit quadrieren, über 100 ms aufsummieren, Schwelle, Refraktärzeit
+function rPeaks(v) {
+  const n = v.length; if (n < ECG_HZ * 2) return [];
+  const d = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) { const s = v[i + 1] - v[i - 1]; d[i] = s * s; }
+  const w = Math.round(0.1 * ECG_HZ), m = new Float64Array(n); let acc = 0;
+  for (let i = 0; i < n; i++) { acc += d[i]; if (i >= w) acc -= d[i - w]; m[i] = acc; }
+  const thr = 0.35 * Array.from(m).sort((a, b) => a - b)[Math.floor(n * 0.98)];
+  const ref = Math.round(0.22 * ECG_HZ), pk = [];
+  for (let i = 0; i < n;) {
+    if (m[i] > thr) {
+      let bi = i, bv = -Infinity;
+      for (let k = Math.max(0, i - w); k < Math.min(n, i + w); k++) if (v[k] > bv) { bv = v[k]; bi = k; }
+      if (!pk.length || bi - pk[pk.length - 1] >= ref) pk.push(bi);
+      i = Math.max(i + 1, bi + ref);
+    } else i++;
+  }
+  return pk;
+}
+function ecgIntervals(v) { const p = rPeaks(v), iv = []; for (let j = 1; j < p.length; j++) iv.push((p[j] - p[j - 1]) * 1000 / ECG_HZ); return {p, iv}; }
+// Einordnung mit dem EKG prüfen. Vorsichtig: nur bei eindeutigem Befund umstellen.
+function ecgVerdict(v, k) {
+  const {iv} = ecgIntervals(v); if (iv.length < 4) return k;
+  const m = median(iv);
+  for (let j = 0; j + 1 < iv.length; j++) {
+    const a = iv[j] / m, b = iv[j + 1] / m;
+    if (a < 0.8 && b > 1.05 && a + b >= 1.6 && a + b <= 2.25) return 'ext'; // zu früh + Pause im EKG
+  }
+  if (k !== 'chg' && iv.every(x => Math.abs(x - m) / m < 0.15)) return 'art'; // EKG völlig regelmäßig → Übertragungsfehler
+  return k;
+}
+function ecgCapture(r, e, k) {
+  setTimeout(() => { // kurz warten, damit der Schlag sicher im Puffer liegt
+    if (r !== ride || !ecgLive()) return;
+    const v = ecgLast(ECG_SNAP_S); if (v.length < ECG_SNAP_S * ECG_HZ * 0.9) return;
+    const k2 = ecgVerdict(v, k);
+    if (k2 !== k && r.irrK) { r.irrK[k]--; r.irrK[k2]++; e[1] = k2; r.irrEcg = (r.irrEcg || 0) + 1; }
+    const snaps = r.ecg || (r.ecg = []), item = {sec: e[0], k: k2, k0: k, v};
+    if (snaps.length < ECG_SNAPS_MAX) snaps.push(item);
+    else if (k2 === 'ext' || k2 === 'unk') { const j = snaps.findIndex(x => x.k === 'art' || x.k === 'chg'); if (j >= 0) snaps[j] = item; }
+  }, 1500);
+}
+
 async function onDisconnect() {
-  hr.connected = false;
+  hr.connected = false; ecg.on = false;
   if (manualDisconnect) { manualDisconnect = false; hr.battery = null; setChip('#hrChip', 'Gurt verbinden', ''); return; }
   setChip('#hrChip', 'Gurt getrennt, verbinde neu …', 'bad');
   for (let i = 0; i < 10; i++) {
@@ -716,7 +839,16 @@ function rideInfo(s) {
   }
   if (s.beats) {
     const pc = s.irr / s.beats * 100;
-    parts.push(`Unregelmäßige Schläge: <strong>${s.irr}</strong> von ${s.beats} (${nf(pc, 1)} %)` + (pc >= 1 ? '<br><span class="muted">Auffällig viele. Kann am Gurtsitz liegen (anfeuchten, enger stellen). Tritt das öfter auf, ärztlich abklären lassen.</span>' : ''));
+    let line = `Unregelmäßige Schläge: <strong>${s.irr}</strong> von ${s.beats} (${nf(pc, 1)} %)`;
+    const k = s.irrK;
+    if (k && IRR_KEYS.some(x => k[x])) {
+      const lbl = {art: 'Messfehler', ext: 'mögliche Extraschläge', chg: 'Pulswechsel', unk: 'unklar'};
+      line += '<br>' + IRR_KEYS.filter(x => k[x]).map(x => `<span style="white-space:nowrap"><span class="irr-${x}">●</span> ${k[x]} ${lbl[x]}</span>`).join(', ');
+      const pe = k.ext / s.beats * 100, pa = (k.art + k.unk) / s.beats * 100;
+      if (pe >= 1) line += '<br><span class="muted">Viele Schläge mit Extraschlag-Muster. Ohne Beschwerden meist harmlos; tritt das öfter auf, ärztlich abklären lassen (nur ein EKG kann das sicher beurteilen).</span>';
+      else if (pa >= 1) line += '<br><span class="muted">Viele Messfehler. Gurtsitz prüfen (anfeuchten, enger stellen), Handy nah am Körper tragen.</span>';
+    } else if (pc >= 1) line += '<br><span class="muted">Auffällig viele. Kann am Gurtsitz liegen (anfeuchten, enger stellen). Tritt das öfter auf, ärztlich abklären lassen.</span>';
+    parts.push(line);
   }
   return `<div class="info">${parts.join('<br>')}${distHtml(s.zoneMs || [])}</div>`;
 }
@@ -777,7 +909,33 @@ function chartSvg(s) {
     bands += `<rect x="0" y="${top.toFixed(1)}" width="${W}" height="${Math.max(0, bot - top).toFixed(1)}" fill="var(--z${z})" opacity=".16"/>`;
   }
   const line = pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Pulsverlauf">${bands}<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  // Unregelmäßige Schläge als kurze Striche am unteren Rand (Messfehler unten, Extraschläge oben)
+  const row = {art: 0, unk: 1, chg: 2, ext: 3};
+  const marks = (s.irrEv || []).filter(e => e[0] <= tMax).map(([t, k]) => {
+    const y1 = H - 2 - row[k] * 7;
+    return `<line x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="${y1}" y2="${y1 - 6}" stroke="var(--irr-${k})" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Pulsverlauf">${bands}${marks}<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function ecgSvg(v) {
+  const {p, iv} = ecgIntervals(v), W = 320, H = 96, s = v.slice().sort((a, b) => a - b);
+  const lo = s[Math.floor(s.length * 0.01)], hi = s[Math.floor(s.length * 0.995)], rng = (hi - lo) || 1;
+  const x = i => i / (v.length - 1) * W, y = a => 16 + (1 - (Math.min(hi, Math.max(lo, a)) - lo) / rng) * (H - 20);
+  const m = iv.length ? median(iv) : 0;
+  const lab = (m ? `<text x="0" y="10" font-size="10" fill="var(--ink-2)">normal ≈ ${Math.round(m)} ms</text>` : '') + iv.map((d, j) => {
+    if (!(m && Math.abs(d - m) / m >= 0.2)) return '';
+    return `<text x="${((x(p[j]) + x(p[j + 1])) / 2).toFixed(1)}" y="10" text-anchor="middle" font-size="10" fill="var(--z5)" font-weight="700">${Math.round(d)}</text>`;
+  }).join('');
+  const dots = p.map(i => `<circle cx="${x(i).toFixed(1)}" cy="${y(v[i]).toFixed(1)}" r="2.2" fill="var(--z5)"/>`).join('');
+  const line = v.map((a, i) => `${x(i).toFixed(1)},${y(a).toFixed(1)}`).join(' ');
+  return `<svg class="ecg" viewBox="0 0 ${W} ${H}" role="img" aria-label="EKG-Ausschnitt">${lab}<polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-linejoin="round"/>${dots}</svg>`;
+}
+function ecgHtml(s) {
+  if (!s.ecg || !s.ecg.length) return '';
+  const lbl = {art: 'Messfehler', ext: 'Extraschlag-Muster', chg: 'Pulswechsel', unk: 'unklar'};
+  return `<div class="ecgbox"><b>EKG-Ausschnitte</b> <span class="muted">je ${ECG_SNAP_S} s · rote Zahlen = abweichender Abstand in ms</span>`
+    + s.ecg.slice().sort((a, b) => a.sec - b.sec).map(x => `<div class="ecg-h"><span class="irr-${x.k}">●</span> nach ${fmtTime(x.sec * 1000)}: ${lbl[x.k]}${x.k !== x.k0 ? ` <span class="muted">(per EKG korrigiert, vorher ${lbl[x.k0]})</span>` : ''}</div>${ecgSvg(x.v)}`).join('')
+    + `<p class="muted" style="margin:6px 0 0">Eine einzelne Brustableitung im Fahren – zur Plausibilität, kein medizinisches EKG.</p></div>`;
 }
 function openSummary(s, mode) {
   const body = $('#sumBody');
@@ -795,6 +953,7 @@ function openSummary(s, mode) {
       <div class="cell"><div class="v" style="color:${zoneColor(s.maxHr, bounds(s.rest, s.max))}">${s.maxHr ?? '–'}</div><div class="label">Max. Puls</div></div>
     </div>
     ${chartSvg(s)}
+    ${ecgHtml(s)}
     <div class="zones" id="sumZones"></div>
     <p class="explain">Zonen berechnet mit Ruhepuls ${s.rest} und Maximalpuls ${s.max}.</p>`;
   buildZones($('#sumZones'));
@@ -811,6 +970,7 @@ function openSummary(s, mode) {
     });
     add('Speichern', 'primary', function () {
       history.unshift(s);
+      history.slice(ECG_KEEP_RIDES).forEach(h => { delete h.ecg; });
       if (!store.set('pulsrad.history', history)) toast('Speichern fehlgeschlagen'); else toast('Fahrt gespeichert');
       dlg.close(); finishRide(); renderHistory();
     });
